@@ -1,0 +1,73 @@
+import { useEffect } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { useAuth } from "../auth/AuthContext";
+import { useHealth } from "../hooks";
+import HealthBanner from "./HealthBanner";
+import HealthStatus from "./HealthStatus";
+import ThemeToggle from "./ThemeToggle";
+
+const APP_NAME = "Vistula Fitness";
+
+const TITLES = {
+  "/schedule": "Kalendarz",
+  "/offer": "Oferta",
+  "/login": "Logowanie",
+  "/register": "Rejestracja",
+  "/profile": "Mój profil",
+  "/reservations": "Moje rezerwacje",
+};
+
+export default function Layout() {
+  const { loggedIn, user, logout } = useAuth();
+  const { pathname } = useLocation();
+  const health = useHealth();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    document.title = TITLES[pathname] ? `${TITLES[pathname]} · ${APP_NAME}` : APP_NAME;
+  }, [pathname]);
+
+  return (
+    <>
+      <header>
+        <div className="bar">
+          <Link className="brand" to="/">
+            <span className="brand-mark">VF</span>
+            {APP_NAME}
+          </Link>
+          <nav>
+            <NavLink to="/schedule">Kalendarz</NavLink>
+            <NavLink to="/offer">Oferta</NavLink>
+            <span className="nav-divider" />
+            {loggedIn ? (
+              <>
+                <NavLink to="/reservations">Moje rezerwacje</NavLink>
+                <NavLink to="/profile">Mój profil</NavLink>
+                <button className="linklike" type="button" onClick={logout}>
+                  Wyloguj
+                </button>
+                {user && <span className="chip">{user.username}</span>}
+              </>
+            ) : (
+              <>
+                <NavLink to="/login">Logowanie</NavLink>
+                <NavLink to="/register" className={({ isActive }) => `nav-cta${isActive ? " active" : ""}`}>
+                  Załóż konto
+                </NavLink>
+              </>
+            )}
+          </nav>
+          <div className="bar-tools">
+            <HealthStatus status={health.status} />
+            <ThemeToggle />
+          </div>
+        </div>
+      </header>
+      {health.status === "down" && <HealthBanner checking={health.checking} onRetry={health.check} />}
+      <main className={pathname === "/" ? "full" : ""}>
+        <Outlet />
+      </main>
+      <footer>{APP_NAME} 2026</footer>
+    </>
+  );
+}
