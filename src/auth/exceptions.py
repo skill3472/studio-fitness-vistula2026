@@ -29,3 +29,9 @@ class UserNotFoundError(UserException):
     """User with provided ID not found."""
 
     status_code: int = status.HTTP_404_NOT_FOUND
+
+
+class ForbiddenError(UserException):
+    """The user is authenticated but not allowed to perform this action."""
+
+    status_code: int = status.HTTP_403_FORBIDDEN

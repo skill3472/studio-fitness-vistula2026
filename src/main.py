@@ -1,29 +1,39 @@
 import sys
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import uvicorn
 from fastapi import APIRouter, FastAPI
 from fastapi.responses import FileResponse
-from contextlib import asynccontextmanager
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 sys.path.insert(0, str(Path(__file__).parent))
 
 from auth.router import router as auth_router
-from common.db.database import create_schema
+from auth.service import AuthService
+from clients.router import router as clients_router
+from common.db.database import SessionLocal, create_schema
 from common.router import router as common_router
 from config import settings
+from passes.router import router as passes_router
+from passes.service import PassService
 
 api_router = APIRouter(prefix="/api")
 front_router = APIRouter(prefix="", tags=["Frontend"])
 
 api_router.include_router(common_router, prefix="", tags=["Common"])
 api_router.include_router(auth_router, prefix="/auth", tags=["Auth"])
+api_router.include_router(passes_router, prefix="/passes", tags=["Passes"])
+api_router.include_router(clients_router, prefix="/clients", tags=["Clients"])
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     create_schema()
+    with SessionLocal() as db:
+        PassService(db).seed_pass_types()
+        if settings.ADMIN_EMAIL and settings.ADMIN_PASSWORD:
+            AuthService(db).ensure_admin(settings.ADMIN_EMAIL, settings.ADMIN_PASSWORD)
     yield
 
 

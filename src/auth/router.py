@@ -10,8 +10,9 @@ from common.db.dependencies import get_db
 router = APIRouter()
 
 
-@router.post("/register")
+@router.post("/register", status_code=201)
 def register(user: UserRegister, db=Depends(get_db)) -> UserRead:
+    """Registers a new client account (US-01-01)."""
     try:
         created_user: User = AuthService(db).create_user(user)
         return UserRead.model_validate(created_user)
@@ -30,11 +31,17 @@ def login(
         raise HTTPException(status_code=e.status_code, detail=str(e))
 
 
+@router.get("/me")
+def get_me(user: User = Depends(get_user)) -> UserRead:
+    """Returns the logged-in user's own data (US-01-02)."""
+    return UserRead.model_validate(user)
+
+
 @router.get("/{id}")
 def get_user_by_id(id: int, db=Depends(get_db), user=Depends(get_user)) -> UserRead:
-    """Finds a user by their ID. Requires authentication as any user."""
+    """Finds a user by their ID. Clients may only read themselves; admins anyone."""
     try:
-        found_user: User = AuthService(db).get_user_by_id(id)
+        found_user: User = AuthService(db).get_user_for(user, id)
         return UserRead.model_validate(found_user)
     except UserException as e:
         raise HTTPException(status_code=e.status_code, detail=str(e))

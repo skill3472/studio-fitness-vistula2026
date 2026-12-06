@@ -17,5 +17,12 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_SECRET_KEY: str
 
+    # Initial admin (reception) account, created on startup if both are set
+    ADMIN_EMAIL: str | None = None
+    ADMIN_PASSWORD: str | None = None
+
+    # Timezone used to decide what "today" is for pass validity
+    TIMEZONE: str = "Europe/Warsaw"
+
 
 settings = Settings()

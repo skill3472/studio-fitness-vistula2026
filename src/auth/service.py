@@ -1,15 +1,20 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from auth.exceptions import InvalidCredentials, UserAlreadyExists, UserNotFoundError
+from auth.exceptions import (
+    ForbiddenError,
+    InvalidCredentials,
+    UserAlreadyExists,
+    UserNotFoundError,
+)
 from auth.models import Token, UserLogin, UserRegister
 from auth.models import User as UserSchema
-from auth.schema import User
+from auth.schema import Role, User
 from auth.utils import (
     create_access_token,
     hash_password,
-    verify_password,
     resolve_user_id_from_token,
+    verify_password,
 )
 
 
@@ -19,32 +24,32 @@ class AuthService:
     def __init__(self, db: Session):
         self.db: Session = db
 
-    def create_user(self, schema: UserRegister) -> UserSchema:
+    def create_user(self, schema: UserRegister, role: Role = Role.CLIENT) -> UserSchema:
         """
         Creates a new user in the database or raises if already exists.
 
         Args:
-            schema (UserRegister): Username and password of user to register
+            schema (UserRegister): E-mail, password and name of the user to register
+            role (Role): Role of the new account, a client by default
 
         Returns:
             UserSchema: Schema of created user
 
         Raises:
-            UserAlreadyExists: When user with provided username already exists.
+            UserAlreadyExists: When user with provided e-mail already exists (BR-01-01).
         """
         existing = self.db.execute(
             select(User).where(User.username == schema.username)
         ).scalar_one_or_none()
         if existing:
-            raise UserAlreadyExists(
-                f"A user with the provided username ({schema.username}) already exists!"
-            )
-
-        hashed = hash_password(schema.password)
+            raise UserAlreadyExists("Konto z tym e-mailem już istnieje")
 
         user: User = User(
             username=schema.username,
-            password_hash=hashed,
+            password_hash=hash_password(schema.password),
+            first_name=schema.first_name,
+            last_name=schema.last_name,
+            role=role,
         )
         self.db.add(user)
         self.db.commit()
@@ -53,7 +58,7 @@ class AuthService:
 
     def login(self, schema: UserLogin) -> Token:
         user: User | None = self.db.execute(
-            select(User).where(User.username == schema.username)
+            select(User).where(User.username == schema.username.strip().lower())
         ).scalar_one_or_none()
         if user is None or not verify_password(schema.password, user.password_hash):
             raise InvalidCredentials("Incorrect name or password.")
@@ -75,3 +80,39 @@ class AuthService:
             raise UserNotFoundError("User with provided ID was not found.")
 
         return UserSchema.model_validate(user)
+
+    def get_user_for(self, requester: UserSchema, id: int) -> UserSchema:
+        """
+        Returns a user's data if the requester may see it: their own account,
+        or any account when the requester is an admin (US-01-02).
+
+        Raises:
+            ForbiddenError: When a client asks for another person's data.
+            UserNotFoundError: When an admin asks for a user that does not exist.
+        """
+        if requester.id != id and not requester.is_admin:
+            raise ForbiddenError("Brak uprawnień")
+        return self.get_user_by_id(id)
+
+    def ensure_admin(self, email: str, password: str) -> None:
+        """Creates the initial admin account if no user has this e-mail yet."""
+        email = email.strip().lower()
+        existing = self.db.execute(
+            select(User).where(User.username == email)
+        ).scalar_one_or_none()
+        if existing is not None:
+            if existing.role != Role.ADMIN:
+                existing.role = Role.ADMIN
+                self.db.commit()
+            return
+
+        self.db.add(
+            User(
+                username=email,
+                password_hash=hash_password(password),
+                first_name="Admin",
+                last_name="Recepcja",
+                role=Role.ADMIN,
+            )
+        )
+        self.db.commit()
