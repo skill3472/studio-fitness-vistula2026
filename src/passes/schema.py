@@ -19,9 +19,9 @@ class PassType(Base):
     __table_args__ = (
         CheckConstraint(
             "(kind = 'quantity' AND entries > 0) OR (kind = 'time' AND entries IS NULL)",
-            name="ck_pass_types_entries_match_kind",
+            name="entries_match_kind",
         ),
-        CheckConstraint("duration_days > 0", name="ck_pass_types_duration_positive"),
+        CheckConstraint("duration_days > 0", name="duration_positive"),
     )
 
     id: Mapped[int] = mapped_column(autoincrement=True, primary_key=True)
@@ -42,10 +42,10 @@ class ClientPass(Base):
 
     __tablename__ = "client_passes"
     __table_args__ = (
-        CheckConstraint("end_date >= start_date", name="ck_client_passes_period"),
+        CheckConstraint("end_date >= start_date", name="period"),
         CheckConstraint(
             "entries_left IS NULL OR (entries_left >= 0 AND entries_left <= entries_total)",
-            name="ck_client_passes_entries_left",
+            name="entries_left",
         ),
     )
 

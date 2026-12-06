@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from auth.router import router as auth_router
 from auth.service import AuthService
 from clients.router import router as clients_router
-from common.db.database import SessionLocal, create_schema
+from common.db.database import SessionLocal, migrate
 from common.router import router as common_router
 from config import settings
 from passes.router import router as passes_router
@@ -29,7 +29,7 @@ api_router.include_router(clients_router, prefix="/clients", tags=["Clients"])
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    create_schema()
+    migrate()
     with SessionLocal() as db:
         PassService(db).seed_pass_types()
         if settings.ADMIN_EMAIL and settings.ADMIN_PASSWORD:

@@ -17,3 +17,14 @@ Celem projektu jest zbudowanie systemu do obsługi studia fitness i treningów p
 |72687|Programista Frontendu|-|
 |73756|Analityk|-|
 |78417|DevOps|-|
+
+## Migracje bazy danych (Alembic)
+Schemat bazy jest zarządzany przez [Alembic](https://alembic.sqlalchemy.org/), a migracje znajdują się w `alembic/versions/`. Aplikacja przy starcie sama wykonuje `alembic upgrade head`, więc lokalnie wystarczy ją uruchomić. Adres bazy jest brany z `DATABASE_URL` (zmienna środowiskowa lub `.env`).
+
+Po zmianie modeli (`src/*/schema.py`):
+```sh
+uv run alembic revision --autogenerate -m "opis zmiany"  # wygeneruj migrację i ją przejrzyj
+uv run alembic upgrade head                              # zastosuj migracje
+uv run alembic downgrade -1                              # cofnij ostatnią migrację
+```
+Nowy moduł z tabelami trzeba zaimportować w `alembic/env.py`. Test `tests/test_migrations.py` nie przejdzie, jeśli modele i migracje się rozjadą.
