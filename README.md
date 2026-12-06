@@ -16,3 +16,4 @@ Celem projektu jest zbudowanie systemu do obsługi studia fitness i treningów p
 |71553|Koordynator zespołu|Product Owner|
 |72687|Programista Frontendu|-|
 |73756|Analityk|-|
+|78417|DevOps|-|
