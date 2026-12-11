@@ -1,4 +1,4 @@
-# EPIC-02 Grafik i rezerwacje
+# SFV-5 Grafik i rezerwacje
 
 **Cel:** klient widzi ofertę zajęć i liczbę wolnych miejsc, może się zapisać i anulować rezerwację, a system pilnuje limitu uczestników.
 
@@ -20,7 +20,7 @@ Trening personalny to po prostu termin z limitem 1 miejsca, więc nie potrzebuje
 ## Założenia (do potwierdzenia z Product Ownerem)
 | Nr | Założenie |
 |---|---|
-| Z1 | Karnet jest ilościowy (np. 8 wejść) albo czasowy (np. miesiąc bez limitu). Szczegóły należą do EPIC-01. |
+| Z1 | Karnet jest ilościowy (np. 8 wejść) albo czasowy (np. miesiąc bez limitu). Szczegóły należą do SFV-4. |
 | Z2 | Zapis od razu zużywa 1 wejście z karnetu ilościowego. |
 | Z3 | Grafik pokazuje 14 dni do przodu, licząc od dziś. |
 | Z4 | Grafik widzi każdy. Zapis wymaga zalogowania. |
@@ -66,7 +66,7 @@ Statusu „Odbyta” nie zapisujemy w bazie, tylko go wyliczamy: rezerwacja jest
 | [US-02-07](US-02-07-lista-uczestnikow.md) | Lista uczestników | Trener, Admin | Could |
 
 ## Zależności
-- **EPIC-01 (klienci i karnety):** ważność karnetu i liczba wejść. Potrzebne w US-02-02, US-02-03 i US-02-06.
+- **SFV-4 (klienci i karnety):** ważność karnetu i liczba wejść. Potrzebne w US-02-02, US-02-03 i US-02-06.
 - **Logowanie i role:** odróżnienie gościa, klienta, admina i trenera.
 
 ## Poza zakresem v1

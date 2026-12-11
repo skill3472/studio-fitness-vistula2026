@@ -1,6 +1,6 @@
 # US-01-06 Sprawdzanie karnetu przy zapisie
 
-- **Epika:** [EPIC-01](README.md)
+- **Epika:** [SFV-4](README.md)
 - **Aktor:** Klient
 - **Priorytet:** Must
 
@@ -20,6 +20,6 @@ Jako system rezerwacji chcę sprawdzić karnet klienta przed zapisem, aby nie do
 
 ## Powiązane
 
-BR-01-04, BR-01-05, EPIC-02 / US-02-02.
+BR-01-04, BR-01-05, SFV-5 / US-02-02.
 
-**Uwaga:** EPIC-02 sprawdza termin, kolizje i wolne miejsca; EPIC-01 sprawdza tylko karnet. Ostateczne sprawdzenie wejścia odbywa się też w chwili jego zużycia.
+**Uwaga:** SFV-5 sprawdza termin, kolizje i wolne miejsca; SFV-4 sprawdza tylko karnet. Ostateczne sprawdzenie wejścia odbywa się też w chwili jego zużycia.

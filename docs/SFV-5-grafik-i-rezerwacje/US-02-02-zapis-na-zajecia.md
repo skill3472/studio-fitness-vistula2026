@@ -1,6 +1,6 @@
 # US-02-02 Zapis na zajęcia
 
-- **Epika:** [EPIC-02](README.md)
+- **Epika:** [SFV-5](README.md)
 - **Aktor:** Klient
 - **Priorytet:** Must
 
@@ -38,4 +38,4 @@ Gdy kilka warunków jest niespełnionych naraz, system pokazuje komunikat pierws
 Sprawdzenie wolnych miejsc, utworzenie rezerwacji i zużycie wejścia z karnetu muszą być jedną operacją (transakcją). Inaczej scenariusz 14 przepuści dwie osoby na jedno miejsce, a dwa jednoczesne zapisy na różne zajęcia zużyją to samo ostatnie wejście.
 
 ## Powiązane
-BR-01 do BR-07, Z1, Z2, Z4, Z6, EPIC-01 (dane karnetu)
+BR-01 do BR-07, Z1, Z2, Z4, Z6, SFV-4 (dane karnetu)

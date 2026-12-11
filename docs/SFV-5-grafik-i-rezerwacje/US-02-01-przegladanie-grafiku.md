@@ -1,6 +1,6 @@
 # US-02-01 Przeglądanie grafiku
 
-- **Epika:** [EPIC-02](README.md)
+- **Epika:** [SFV-5](README.md)
 - **Aktor:** Gość, Klient
 - **Priorytet:** Must
 

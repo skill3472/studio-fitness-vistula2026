@@ -88,7 +88,7 @@ class PassUsage(Base):
     client_pass_id: Mapped[int] = mapped_column(
         ForeignKey("client_passes.id"), index=True, nullable=False
     )
-    # Reservation ID from EPIC-02. No FK yet, as the reservations table does not exist.
+    # Reservation ID from SFV-5. No FK yet, as the reservations table does not exist.
     reservation_id: Mapped[int] = mapped_column(unique=True, nullable=False)
     consumed_at: Mapped[datetime] = mapped_column(
         default=lambda: datetime.now(UTC), nullable=False

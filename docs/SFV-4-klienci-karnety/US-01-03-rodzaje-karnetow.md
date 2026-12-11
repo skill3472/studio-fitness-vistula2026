@@ -1,6 +1,6 @@
 # US-01-03 Rodzaje karnetów
 
-- **Epika:** [EPIC-01](README.md)
+- **Epika:** [SFV-4](README.md)
 - **Aktor:** Klient
 - **Priorytet:** Must
 

@@ -1,6 +1,6 @@
 # US-01-01 Rejestracja klienta
 
-- **Epika:** [EPIC-01](README.md)
+- **Epika:** [SFV-4](README.md)
 - **Aktor:** Gość
 - **Priorytet:** Must
 
@@ -20,4 +20,4 @@ Jako gość chcę utworzyć konto w studiu fitness, aby móc otrzymać karnet i 
 
 ## Powiązane
 
-BR-01-01, [US-01-04](US-01-04-przypisywanie-karnetu.md), EPIC-02 / US-02-02.
+BR-01-01, [US-01-04](US-01-04-przypisywanie-karnetu.md), SFV-5 / US-02-02.

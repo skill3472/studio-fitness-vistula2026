@@ -80,7 +80,7 @@ def client_pass_read(client_pass: ClientPass, on: date | None = None) -> ClientP
 
 class PassService:
     """
-    Service handling pass types, client passes and entry accounting (EPIC-01).
+    Service handling pass types, client passes and entry accounting (SFV-4).
 
     Admin-facing methods (assign_pass, seed_pass_types) commit on their own.
     Methods meant for the reservation system (consume_entry, refund_entry,
@@ -281,7 +281,7 @@ class PassService:
         """
         Returns the entry charged for a reservation after an allowed cancellation
         or a cancelled class (BR-01-07). Whether the cancellation is allowed
-        (12 h rule, admin before the start) is decided by EPIC-02.
+        (12 h rule, admin before the start) is decided by SFV-5.
 
         Idempotent: an entry is returned at most once. Returns None when nothing
         was charged for this reservation.

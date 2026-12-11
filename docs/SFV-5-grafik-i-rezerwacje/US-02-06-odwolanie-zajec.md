@@ -1,6 +1,6 @@
 # US-02-06 Odwołanie zajęć
 
-- **Epika:** [EPIC-02](README.md)
+- **Epika:** [SFV-5](README.md)
 - **Aktor:** Admin
 - **Priorytet:** Should
 

@@ -1,4 +1,4 @@
-# EPIC-01 – API backendu
+# SFV-4 – API backendu
 
 Pełny, aktualny opis: `http://127.0.0.1:8000/docs` (Swagger) po uruchomieniu backendu.
 
@@ -7,9 +7,9 @@ Pełny, aktualny opis: `http://127.0.0.1:8000/docs` (Swagger) po uruchomieniu ba
 | Sekcja | Dla kogo |
 | --- | --- |
 | [Do decyzji PO](#do-decyzji-po) | Product Owner: dwa otwarte pytania o regułę jednego aktywnego karnetu |
-| [Endpointy](#endpointy) | wszyscy: lista endpointów EPIC-01 |
+| [Endpointy](#endpointy) | wszyscy: lista endpointów SFV-4 |
 | [Zmiany wymagane we frontendzie](#zmiany-wymagane-we-frontendzie) | programista frontendu |
-| [Dla programistów EPIC-02](#dla-programistów-epic-02-backend-rezerwacji) | programista backendu rezerwacji: jak korzystać z karnetów; to nie są decyzje dla PO |
+| [Dla programistów SFV-5](#dla-programistów-sfv-5-backend-rezerwacji) | programista backendu rezerwacji: jak korzystać z karnetów; to nie są decyzje dla PO |
 | [Konfiguracja](#konfiguracja), [Testy](#testy) | backend, DevOps, testerzy |
 
 ## Do decyzji PO
@@ -23,7 +23,7 @@ Historyjki nie rozstrzygają dwóch przypadków reguły BR-01-03 („klient ma n
 
 Dlaczego to niejasne w historyjkach: US-01-06 #5 traktuje karnet z 0 wejść jako wciąż aktywny (komunikat „Brak wolnych wejść”, a nie „Nie masz aktywnego karnetu”). Przy dosłownym czytaniu US-01-04 #3 taki karnet blokowałby więc przypisanie nowego. Wybrałem wygodniejszą dla recepcji wersję, ale to decyzja biznesowa.
 
-Po decyzji: wpisać ją w „Założeniach” EPIC-01 (README) i dać znać backendowi.
+Po decyzji: wpisać ją w „Założeniach” SFV-4 (README) i dać znać backendowi.
 
 ## Endpointy
 
@@ -50,7 +50,7 @@ Błędy domenowe zwracają `{"detail": "<komunikat z historyjki>"}`, np. 409 „
 
 ## Zmiany wymagane we frontendzie
 
-Backend EPIC-01 jest gotowy, ale frontend jeszcze z niego nie korzysta. Poniżej wszystko, co trzeba zmienić, żeby EPIC-01 działał tak, jak opisują historyjki.
+Backend SFV-4 jest gotowy, ale frontend jeszcze z niego nie korzysta. Poniżej wszystko, co trzeba zmienić, żeby SFV-4 działał tak, jak opisują historyjki.
 
 ### Pilne: rejestracja teraz nie działa (US-01-01)
 
@@ -129,13 +129,13 @@ Konto admina tworzy backend przy starcie z `ADMIN_EMAIL` i `ADMIN_PASSWORD` w `.
 
 ### Sprawdzanie karnetu przy zapisie (US-01-06, US-01-07)
 
-Te historyjki obsługuje backend podczas rezerwacji z EPIC-02. Endpointów rezerwacji jeszcze nie ma, więc we frontendzie EPIC-01 nie trzeba tu niczego robić.
+Te historyjki obsługuje backend podczas rezerwacji z SFV-5. Endpointów rezerwacji jeszcze nie ma, więc we frontendzie SFV-4 nie trzeba tu niczego robić.
 
 Opcjonalnie: w kalendarzu przed zapisem można wywołać `GET /api/passes/me/check?on=YYYY-MM-DD` i od razu pokazać powód z pola `reason` („Nie masz aktywnego karnetu”, „Karnet nie obejmuje tej daty”, „Brak wolnych wejść na karnecie”). Ostateczne sprawdzenie i tak robi backend przy zapisie.
 
-## Dla programistów EPIC-02 (backend rezerwacji)
+## Dla programistów SFV-5 (backend rezerwacji)
 
-Ta sekcja opisuje, jak kod rezerwacji z EPIC-02 ma korzystać z karnetów. To ustalenia techniczne między programistami, nie decyzje dla PO.
+Ta sekcja opisuje, jak kod rezerwacji z SFV-5 ma korzystać z karnetów. To ustalenia techniczne między programistami, nie decyzje dla PO.
 
 Rezerwacje korzystają z `PassService` (`src/passes/service.py`) w tej samej sesji bazy:
 
@@ -143,12 +143,12 @@ Rezerwacje korzystają z `PassService` (`src/passes/service.py`) w tej samej ses
 | --- | --- |
 | `check_pass(user_id, class_date)` | przed zapisem; rzuca `NoActivePass`, `PassDoesNotCoverDate` lub `NoEntriesLeft` |
 | `consume_entry(user_id, class_date, reservation_id)` | przy udanym zapisie |
-| `refund_entry(reservation_id)` | po dozwolonym anulowaniu (zasadę 12 h sprawdza EPIC-02) |
+| `refund_entry(reservation_id)` | po dozwolonym anulowaniu (zasadę 12 h sprawdza SFV-5) |
 | `refund_entries([reservation_id, ...])` | przy odwołaniu zajęć |
 
-- `consume_entry` i `refund_entry` **nie robią commit**. Reszta zapisu w EPIC-02 robi jeden `commit()` na końcu. Jeśli zapis się nie uda, `rollback()` cofa też zużycie wejścia.
+- `consume_entry` i `refund_entry` **nie robią commit**. Reszta zapisu w SFV-5 robi jeden `commit()` na końcu. Jeśli zapis się nie uda, `rollback()` cofa też zużycie wejścia.
 - Obie metody są idempotentne względem `reservation_id`: powtórzone żądanie nie odejmuje ani nie zwraca wejścia drugi raz (BR-01-07).
-- **Każdy zapis musi mieć nowe `reservation_id`.** Rezerwacja raz rozliczona (wejście zużyte i zwrócone) jest zamknięta: ponowne `consume_entry` z tym samym ID nic nie odejmuje. Gdyby EPIC-02 przywracał anulowaną rezerwację pod tym samym ID, klient dostałby wejście za darmo. Ponowny zapis na te same zajęcia to nowa rezerwacja z nowym ID.
+- **Każdy zapis musi mieć nowe `reservation_id`.** Rezerwacja raz rozliczona (wejście zużyte i zwrócone) jest zamknięta: ponowne `consume_entry` z tym samym ID nic nie odejmuje. Gdyby SFV-5 przywracał anulowaną rezerwację pod tym samym ID, klient dostałby wejście za darmo. Ponowny zapis na te same zajęcia to nowa rezerwacja z nowym ID.
 - `consume_entry` sama wywołuje `check_pass` i zmniejsza licznik warunkowo (`entries_left > 0`), więc dwa równoczesne zapisy nie zejdą poniżej zera.
 
 ## Konfiguracja

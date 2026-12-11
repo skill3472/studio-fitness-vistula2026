@@ -1,6 +1,6 @@
 # US-01-07 Zużycie i zwrot wejść
 
-- **Epika:** [EPIC-01](README.md)
+- **Epika:** [SFV-4](README.md)
 - **Aktor:** Klient, Admin
 - **Priorytet:** Must
 
@@ -22,5 +22,5 @@ Jako system chcę odejmować wejście po zapisie i oddawać je po dozwolonym anu
 
 ## Powiązane
 
-BR-01-06, BR-01-07, EPIC-02 / US-02-02, US-02-03, US-02-06.
+BR-01-06, BR-01-07, SFV-5 / US-02-02, US-02-03, US-02-06.
 

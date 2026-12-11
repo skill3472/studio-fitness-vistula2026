@@ -1,6 +1,6 @@
 # US-02-04 Moje rezerwacje
 
-- **Epika:** [EPIC-02](README.md)
+- **Epika:** [SFV-5](README.md)
 - **Aktor:** Klient
 - **Priorytet:** Should
 

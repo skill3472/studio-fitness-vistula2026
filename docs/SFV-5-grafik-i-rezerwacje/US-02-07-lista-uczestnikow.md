@@ -1,6 +1,6 @@
 # US-02-07 Lista uczestników
 
-- **Epika:** [EPIC-02](README.md)
+- **Epika:** [SFV-5](README.md)
 - **Aktor:** Trener, Admin
 - **Priorytet:** Could
 

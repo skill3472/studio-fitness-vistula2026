@@ -1,6 +1,6 @@
 # US-02-03 Anulowanie rezerwacji
 
-- **Epika:** [EPIC-02](README.md)
+- **Epika:** [SFV-5](README.md)
 - **Aktor:** Klient, Admin
 - **Priorytet:** Must
 

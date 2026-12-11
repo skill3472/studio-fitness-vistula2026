@@ -1,6 +1,6 @@
 # US-01-04 Przypisywanie karnetu
 
-- **Epika:** [EPIC-01](README.md)
+- **Epika:** [SFV-4](README.md)
 - **Aktor:** Admin
 - **Priorytet:** Must
 

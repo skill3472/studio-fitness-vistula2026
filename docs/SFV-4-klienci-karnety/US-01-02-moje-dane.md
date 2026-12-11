@@ -1,6 +1,6 @@
 # US-01-02 Moje dane
 
-- **Epika:** [EPIC-01](README.md)
+- **Epika:** [SFV-4](README.md)
 - **Aktor:** Klient
 - **Priorytet:** Should
 

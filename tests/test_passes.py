@@ -1,6 +1,6 @@
 """
 Service-level tests for passes: US-01-03 to US-01-07.
-These cover the business rules, including the API that EPIC-02 will call.
+These cover the business rules, including the API that SFV-5 will call.
 """
 
 from datetime import date
@@ -237,7 +237,7 @@ def test_failed_booking_rolled_back_by_caller(db, passes, assign, client):
     cp = assign("8 wejść")
     passes.consume_entry(client.id, TODAY, reservation_id=1)
 
-    db.rollback()  # e.g. EPIC-02 found the class full
+    db.rollback()  # e.g. SFV-5 found the class full
     db.refresh(cp)
 
     assert cp.entries_left == 8
