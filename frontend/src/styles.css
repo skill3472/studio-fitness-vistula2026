@@ -1,5 +1,7 @@
 :root {
   color-scheme: light;
+  --info-bg: #e7eef8;
+  --info-ink: #1f4a7a;
   --bg: #f3f2ee;
   --deep: #0e2419;
   --amber: #f2a93b;
@@ -32,6 +34,8 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --info-bg: #17263a;
+  --info-ink: #9cc3f0;
   --bg: #0f1113;
   --amber-soft: #3a2c12;
   --amber-ink: #f5c56b;
@@ -1499,4 +1503,397 @@ nav a,
   .bar-tools {
     order: 2;
   }
+}
+
+.alert.info {
+  background: var(--info-bg);
+  color: var(--info-ink);
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+select[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.form-hint {
+  margin: -4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.async-error {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.chip-tag {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-fill);
+  color: #fff;
+}
+
+.pass-kind {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.pass-card {
+  display: grid;
+  gap: 12px;
+  padding: 22px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: linear-gradient(135deg, var(--accent-soft), var(--surface) 70%);
+}
+
+.pass-card.compact {
+  padding: 16px 18px;
+  gap: 8px;
+  background: var(--surface);
+}
+
+.pass-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.pass-card h3 {
+  margin: 2px 0 0;
+  font-size: 20px;
+}
+
+.pass-card.compact h3 {
+  font-size: 16px;
+}
+
+.pass-status {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.pass-status.upcoming {
+  background: var(--info-bg);
+  color: var(--info-ink);
+}
+
+.pass-status.exhausted {
+  background: var(--warning-bg);
+  color: var(--warning-ink);
+}
+
+.pass-status.expired {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.pass-usage {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.pass-usage strong {
+  font-size: 28px;
+  letter-spacing: -0.02em;
+}
+
+.pass-card.compact .pass-usage strong {
+  font-size: 18px;
+}
+
+.pass-usage span {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.pass-meter {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.pass-meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-fill);
+}
+
+.status-exhausted .pass-meter span,
+.status-expired .pass-meter span {
+  background: var(--muted);
+}
+
+.pass-period {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.status-expired,
+.status-exhausted {
+  background: var(--surface);
+}
+
+.offer-group {
+  margin-bottom: 40px;
+}
+
+.offer-group-head {
+  max-width: 640px;
+  margin: 0 auto 20px;
+  text-align: center;
+}
+
+.offer-group-head h2 {
+  font-size: 22px;
+  margin-bottom: 4px;
+}
+
+.offer-group-head p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.offer .offer-grid {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 280px));
+}
+
+.offer-card {
+  gap: 6px;
+  transition: transform 0.2s, border-color 0.2s;
+}
+
+.offer-card:not([aria-busy]):hover {
+  transform: translateY(-4px);
+  border-color: var(--accent);
+}
+
+.offer-card h3 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.offer-highlight {
+  margin: 14px 0 0;
+  font-size: 40px;
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--accent);
+}
+
+.offer-card.kind-time .offer-highlight {
+  color: var(--amber-ink);
+}
+
+.offer-validity {
+  margin: 0;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.offer-hint {
+  margin: 14px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.offer-error {
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.admin {
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.count-pill {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.search-field {
+  margin-bottom: 16px;
+}
+
+.client-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.client-row {
+  display: grid;
+  grid-template-columns: 40px 1fr auto 20px;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 6px;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+  transition: background 0.15s;
+}
+
+.client-row:hover {
+  background: var(--bg);
+}
+
+.client-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.client-name {
+  display: grid;
+  min-width: 0;
+}
+
+.client-name span {
+  color: var(--muted);
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.client-date {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.client-arrow {
+  font-size: 22px;
+  color: var(--muted);
+}
+
+.back-link {
+  display: inline-block;
+  margin-bottom: 16px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.admin-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.admin-grid .profile-head h1 {
+  font-size: 24px;
+}
+
+.pass-history {
+  display: grid;
+  gap: 10px;
+}
+
+.assign-card {
+  position: sticky;
+  top: 20px;
+}
+
+.assign-form {
+  gap: 14px;
+}
+
+@media (max-width: 860px) {
+  .admin-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .assign-card {
+    position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  .field-row {
+    grid-template-columns: 1fr;
+  }
+
+  .client-row {
+    grid-template-columns: 36px 1fr 16px;
+  }
+
+  .client-date {
+    display: none;
+  }
+}
+
+.bar {
+  max-width: 1180px;
+}
+
+.brand {
+  white-space: nowrap;
+}
+
+.status span:last-child {
+  white-space: nowrap;
+}
+
+@media (max-width: 1180px) and (min-width: 641px) {
+  .status span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+
+.field {
+  min-width: 0;
+}
+
+.field input,
+.field select {
+  width: 100%;
+  min-width: 0;
 }

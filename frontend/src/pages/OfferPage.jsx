@@ -1,45 +1,108 @@
 import { Link } from "react-router";
+import { getPassTypes } from "../api/passes";
 import { useAuth } from "../auth/AuthContext";
+import AsyncState from "../components/AsyncState";
+import { useAsync } from "../hooks";
+import { KIND_LABELS, typeOfferDetail, typeOfferValue } from "../lib/passes";
 
-const PLACEHOLDERS = ["first", "second"];
+const GROUPS = [
+  { kind: "quantity", title: "Karnety ilościowe", text: "Stała liczba wejść do wykorzystania w okresie ważności. Idealne, gdy trenujesz w swoim rytmie." },
+  { kind: "time", title: "Karnety czasowe", text: "Bez limitu wejść przez cały okres ważności. Dla tych, którzy chcą bywać w studiu jak najczęściej." },
+];
+
+const PLACEHOLDERS = ["a", "b", "c"];
+
+function OfferCard({ type }) {
+  return (
+    <article className={`offer-card kind-${type.kind}`}>
+      <span className="pass-kind">{KIND_LABELS[type.kind]}</span>
+      <h3>{type.name}</h3>
+      <p className="offer-highlight">{typeOfferValue(type)}</p>
+      <p className="offer-validity">{typeOfferDetail(type)}</p>
+      <p className="offer-hint">Karnet przypisuje recepcja studia.</p>
+    </article>
+  );
+}
+
+function SkeletonCard() {
+  return (
+    <article className="offer-card" aria-busy="true">
+      <div className="skeleton line short" />
+      <div className="skeleton title" />
+      <div className="skeleton block" />
+      <div className="skeleton line" />
+    </article>
+  );
+}
 
 export default function OfferPage() {
-  const { loggedIn } = useAuth();
+  const { loggedIn, isAdmin } = useAuth();
+  const types = useAsync(getPassTypes, []);
+  const list = types.data ?? [];
 
   return (
     <section className="offer">
       <div className="page-head centered">
         <span className="eyebrow">Oferta</span>
         <h1>Wybierz swój karnet</h1>
-        <p className="lead">
-          Trenujesz kilka razy w miesiącu czy codziennie? Znajdziesz tu karnet dopasowany do Twojego rytmu. Pełna oferta pojawi się już wkrótce.
+        <p className="lead">Trenujesz kilka razy w miesiącu czy codziennie? Znajdziesz tu karnet dopasowany do Twojego rytmu.</p>
+      </div>
+
+      {types.loading && types.data === undefined && (
+        <div className="offer-grid">
+          {PLACEHOLDERS.map(key => (
+            <SkeletonCard key={key} />
+          ))}
+        </div>
+      )}
+
+      <div className="offer-error">
+        <AsyncState error={types.error} onRetry={types.reload} />
+      </div>
+
+      {types.data && list.length === 0 && (
+        <div className="card empty-hero">
+          <h2>Oferta jest chwilowo niedostępna</h2>
+          <p>Zajrzyj tu ponownie za jakiś czas albo zapytaj w recepcji studia.</p>
+        </div>
+      )}
+
+      {GROUPS.map(group => {
+        const items = list.filter(type => type.kind === group.kind);
+        if (!items.length) return null;
+        return (
+          <div key={group.kind} className="offer-group">
+            <div className="offer-group-head">
+              <h2>{group.title}</h2>
+              <p>{group.text}</p>
+            </div>
+            <div className="offer-grid">
+              {items.map(type => (
+                <OfferCard key={type.id} type={type} />
+              ))}
+            </div>
+          </div>
+        );
+      })}
+
+      {types.data && list.length > 0 && (
+        <p className="offer-note">
+          Nie prowadzimy sprzedaży online. Karnet kupisz i aktywujesz w recepcji studia.{" "}
+          {isAdmin ? (
+            <>
+              Karnety klientom przypiszesz w <Link to="/admin/clients">panelu recepcji</Link>.
+            </>
+          ) : loggedIn ? (
+            <>
+              Stan swojego karnetu sprawdzisz w zakładce <Link to="/profile">Mój profil</Link>.
+            </>
+          ) : (
+            <>
+              <Link to="/register">Załóż konto</Link>, żeby recepcja mogła przypisać Ci karnet.
+            </>
+          )}
         </p>
-      </div>
-      <div className="offer-grid">
-        {PLACEHOLDERS.map(key => (
-          <article key={key} className="offer-card" aria-busy="true">
-            <span className="badge">Wkrótce</span>
-            <div className="skeleton title" />
-            <div className="skeleton line" />
-            <div className="skeleton line short" />
-            <div className="skeleton block" />
-            <button className="btn" type="button" disabled>
-              Wkrótce dostępny
-            </button>
-          </article>
-        ))}
-      </div>
-      <p className="offer-note">
-        {loggedIn ? (
-          <>
-            Stan swojego karnetu sprawdzisz w zakładce <Link to="/profile">Mój profil</Link>.
-          </>
-        ) : (
-          <>
-            Nie masz jeszcze konta? <Link to="/register">Załóż je teraz</Link>, żeby być gotowym na start.
-          </>
-        )}
-      </p>
+      )}
     </section>
   );
 }

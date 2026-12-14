@@ -13,6 +13,15 @@ export const emailError = (email, { checkFormat = true } = {}) => {
   return null;
 };
 
+export const MAX_NAME_LENGTH = 100;
+
+export const nameError = (value, label) => {
+  const name = typeof value === "string" ? value.trim() : "";
+  if (!name) return `Podaj ${label}.`;
+  if (name.length > MAX_NAME_LENGTH) return `Najwyżej ${MAX_NAME_LENGTH} znaków.`;
+  return null;
+};
+
 export const passwordError = (password, { minLength = 0 } = {}) => {
   if (!password) return "Podaj hasło.";
   if (byteLength(password) > MAX_PASSWORD_BYTES) return `Hasło może mieć najwyżej ${MAX_PASSWORD_BYTES} bajty.`;

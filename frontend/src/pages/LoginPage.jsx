@@ -16,8 +16,8 @@ export default function LoginPage() {
       password: passwordError(password),
     });
     if (Object.keys(errors).length) return errors;
-    await signIn(email, password);
-    navigate("/profile", { replace: true });
+    const user = await signIn(email, password);
+    navigate(user.role === "admin" ? "/admin/clients" : "/profile", { replace: true });
   });
 
   return (
