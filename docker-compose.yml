@@ -1,0 +1,16 @@
+services:
+  app:
+    build: .
+    container_name: studio-fitness-app
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=sqlite:////app/data/studio.db
+    volumes:
+      - studio_data:/app/data
+
+volumes:
+  studio_data:
