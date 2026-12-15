@@ -15,16 +15,18 @@ const TITLES = {
   "/register": "Rejestracja",
   "/profile": "Mój profil",
   "/reservations": "Moje rezerwacje",
+  "/admin/clients": "Panel recepcji",
 };
 
 export default function Layout() {
-  const { loggedIn, user, logout } = useAuth();
+  const { loggedIn, user, logout, isAdmin } = useAuth();
   const { pathname } = useLocation();
   const health = useHealth();
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    document.title = TITLES[pathname] ? `${TITLES[pathname]} · ${APP_NAME}` : APP_NAME;
+    const title = TITLES[pathname] ?? (pathname.startsWith("/admin/") ? "Klient · Panel recepcji" : null);
+    document.title = title ? `${title} · ${APP_NAME}` : APP_NAME;
   }, [pathname]);
 
   return (
@@ -41,12 +43,17 @@ export default function Layout() {
             <span className="nav-divider" />
             {loggedIn ? (
               <>
-                <NavLink to="/reservations">Moje rezerwacje</NavLink>
+                {isAdmin ? <NavLink to="/admin/clients">Panel recepcji</NavLink> : <NavLink to="/reservations">Moje rezerwacje</NavLink>}
                 <NavLink to="/profile">Mój profil</NavLink>
                 <button className="linklike" type="button" onClick={logout}>
                   Wyloguj
                 </button>
-                {user && <span className="chip">{user.username}</span>}
+                {user && (
+                  <span className="chip" title={user.username}>
+                    {user.first_name} {user.last_name}
+                    {isAdmin && <span className="chip-tag">admin</span>}
+                  </span>
+                )}
               </>
             ) : (
               <>

@@ -1,7 +1,9 @@
 import { HashRouter, Navigate, Route, Routes } from "react-router";
 import { AuthProvider } from "./auth/AuthContext";
-import { GuestOnly, RequireAuth } from "./auth/guards";
+import { GuestOnly, RequireAdmin, RequireAuth, RequireClient } from "./auth/guards";
 import Layout from "./components/Layout";
+import AdminClientPage from "./pages/AdminClientPage";
+import AdminClientsPage from "./pages/AdminClientsPage";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import OfferPage from "./pages/OfferPage";
@@ -25,7 +27,13 @@ export default function App() {
             </Route>
             <Route element={<RequireAuth />}>
               <Route path="/profile" element={<ProfilePage />} />
-              <Route path="/reservations" element={<ReservationsPage />} />
+              <Route element={<RequireClient />}>
+                <Route path="/reservations" element={<ReservationsPage />} />
+              </Route>
+              <Route element={<RequireAdmin />}>
+                <Route path="/admin/clients" element={<AdminClientsPage />} />
+                <Route path="/admin/clients/:id" element={<AdminClientPage />} />
+              </Route>
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>

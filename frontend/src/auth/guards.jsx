@@ -14,7 +14,20 @@ export function RequireAuth() {
   return expired ? null : <Navigate to="/login" replace />;
 }
 
+export function RequireAdmin() {
+  const { user, userError, isAdmin } = useAuth();
+  if (!user) return <div className="loading">{userError ?? "Wczytywanie…"}</div>;
+  return isAdmin ? <Outlet /> : <Navigate to="/profile" replace />;
+}
+
+export function RequireClient() {
+  const { user, isAdmin } = useAuth();
+  if (!user) return <div className="loading">Wczytywanie…</div>;
+  return isAdmin ? <Navigate to="/admin/clients" replace /> : <Outlet />;
+}
+
 export function GuestOnly() {
-  const { loggedIn } = useAuth();
-  return loggedIn ? <Navigate to="/profile" replace /> : <Outlet />;
+  const { loggedIn, isAdmin } = useAuth();
+  if (!loggedIn) return <Outlet />;
+  return <Navigate to={isAdmin ? "/admin/clients" : "/profile"} replace />;
 }

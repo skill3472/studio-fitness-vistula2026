@@ -1,10 +1,9 @@
 import { request } from "./client";
 
-export const register = (email, password) =>
+export const register = ({ email, password, firstName, lastName }) =>
   request("/auth/register", {
     method: "POST",
-    json: { username: email, password },
-    messages: { 409: "Konto z tym e-mailem już istnieje." },
+    json: { username: email, password, first_name: firstName, last_name: lastName },
   });
 
 export const login = (email, password) =>
@@ -14,8 +13,4 @@ export const login = (email, password) =>
     messages: { 401: "Niepoprawny e-mail lub hasło." },
   });
 
-export const getUser = (token, id) =>
-  request(`/auth/${encodeURIComponent(id)}`, {
-    token,
-    messages: { 404: "Nie znaleziono konta." },
-  });
+export const getMe = token => request("/auth/me", { token });

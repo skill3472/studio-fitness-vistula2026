@@ -32,6 +32,10 @@ npm run build
 
 Gotowa strona trafia do `public/index.html` w katalogu głównym i jest serwowana przez backend pod `http://127.0.0.1:8000`. Dzięki `vite-plugin-singlefile` cały JavaScript i CSS jest wbudowany w ten jeden plik, bo backend serwuje tylko `index.html`. Folder `public/` jest w `.gitignore`, więc po pobraniu repo trzeba go zbudować samemu.
 
+## Konto recepcji (admin)
+
+Panel recepcji (`#/admin/clients`) widzi tylko admin. Konto tworzy backend przy starcie, jeśli w `.env` są `ADMIN_EMAIL` i `ADMIN_PASSWORD`. Admin loguje się tym samym formularzem co klient i trafia od razu do listy klientów, gdzie może przypisywać karnety.
+
 ## Zdjęcie na stronie startowej
 
 Domyślnie strona startowa pokazuje grafikę zrobioną w CSS. Żeby podmienić ją na zdjęcie, zapisz plik jako `src/assets/obiekt.jpg` (albo `.png` / `.webp`) i zbuduj stronę ponownie. Najlepiej poziome zdjęcie do około 500 KB z darmowego banku, np. Unsplash lub Pexels.
@@ -48,4 +52,4 @@ src/
   assets/       opcjonalne zdjęcie obiektu
 ```
 
-Nowy moduł (np. grafik) to plik w `api/` z wywołaniami, strona w `pages/` i trasa w `App.jsx`. Zapytania wymagające logowania wykonujemy przez `withAuth` z `useAuth()`, który dokłada token i wylogowuje po wygaśnięciu sesji.
+Nowy moduł (np. grafik) to plik w `api/` z wywołaniami, strona w `pages/` i trasa w `App.jsx`. Trasy dla zalogowanych chroni `RequireAuth`, tylko dla klientów `RequireClient`, a tylko dla admina `RequireAdmin` (wszystkie w `auth/guards.jsx`). Zapytania wymagające logowania wykonujemy przez `withAuth` z `useAuth()`, który dokłada token i wylogowuje po wygaśnięciu sesji.

@@ -1,12 +1,37 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { getMyPass } from "../api/passes";
 import { useAuth } from "../auth/AuthContext";
 import Alert from "../components/Alert";
+import AsyncState from "../components/AsyncState";
 import FlashMessage from "../components/FlashMessage";
+import PassCard from "../components/PassCard";
 import UserDetails from "../components/UserDetails";
+import { useAsync } from "../hooks";
+
+function MyPass() {
+  const { withAuth, token } = useAuth();
+  const myPass = useAsync(() => withAuth(getMyPass), [token]);
+
+  return (
+    <section className="card">
+      <h2 className="section-title">Mój karnet</h2>
+      <AsyncState loading={myPass.loading && myPass.data === undefined} error={myPass.error} onRetry={myPass.reload} />
+      {myPass.data === null && (
+        <div className="empty-state">
+          <p>Nie masz aktywnego karnetu</p>
+          <Link className="btn" to="/offer">
+            Zobacz ofertę
+          </Link>
+        </div>
+      )}
+      {myPass.data && <PassCard clientPass={myPass.data} />}
+    </section>
+  );
+}
 
 export default function ProfilePage() {
-  const { user, userError, reloadUser, logout } = useAuth();
+  const { user, userError, reloadUser, logout, isAdmin } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
 
   const refresh = async () => {
@@ -34,31 +59,30 @@ export default function ProfilePage() {
         <FlashMessage />
         {userError && <Alert>{userError}</Alert>}
         <div className="profile-head">
-          <div className="avatar">{user.username.charAt(0).toUpperCase() || "?"}</div>
+          <div className="avatar">{user.first_name.charAt(0).toUpperCase() || "?"}</div>
           <div>
-            <h1>Mój profil</h1>
+            <h1>
+              {user.first_name} {user.last_name}
+            </h1>
             <p>{user.username}</p>
           </div>
         </div>
-        <UserDetails user={user} />
+        <UserDetails user={user} showRole={isAdmin} />
         <div className="actions">
           <button className="btn" type="button" onClick={refresh} disabled={refreshing}>
             {refreshing ? "Odświeżanie…" : "Odśwież dane"}
           </button>
+          {isAdmin && (
+            <Link className="btn primary" to="/admin/clients">
+              Panel recepcji
+            </Link>
+          )}
           <button className="btn" type="button" onClick={logout}>
             Wyloguj się
           </button>
         </div>
       </section>
-      <section className="card">
-        <h2 className="section-title">Mój karnet</h2>
-        <div className="empty-state">
-          <p>Nie masz aktywnego karnetu</p>
-          <Link className="btn" to="/offer">
-            Zobacz ofertę
-          </Link>
-        </div>
-      </section>
+      {!isAdmin && <MyPass />}
     </div>
   );
 }

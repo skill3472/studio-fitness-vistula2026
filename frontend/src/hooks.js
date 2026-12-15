@@ -56,3 +56,21 @@ export function useHealth() {
 
   return { status, checking, check };
 }
+
+export function useAsync(loader, deps) {
+  const [state, setState] = useState({ data: undefined, loading: true, error: null });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setState(current => ({ ...current, loading: true, error: null }));
+    loader()
+      .then(data => active && setState({ data, loading: false, error: null }))
+      .catch(error => active && !error.handled && setState({ data: undefined, loading: false, error: error.message }));
+    return () => {
+      active = false;
+    };
+  }, [...deps, attempt]);
+
+  return { ...state, reload: () => setAttempt(value => value + 1) };
+}

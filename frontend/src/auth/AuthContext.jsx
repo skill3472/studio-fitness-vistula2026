@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { ApiError } from "../api/client";
-import { getUser, login, register } from "../api/auth";
+import { getMe, login, register } from "../api/auth";
 import { storage } from "../lib/storage";
-import { isTokenValid, tokenExpiresAt, tokenUserId } from "../lib/token";
+import { isTokenValid, tokenExpiresAt } from "../lib/token";
 
 const TOKEN_KEY = "vf.token";
 const EXPIRED_TEXT = "Sesja wygasła. Zaloguj się ponownie.";
@@ -17,6 +17,8 @@ const initialSession = () => {
   return { token: null, flash: { type: "error", text: EXPIRED_TEXT, path: "/login" } };
 };
 
+const expiredError = () => new ApiError(401, EXPIRED_TEXT, { handled: true });
+
 export function AuthProvider({ children }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -25,16 +27,17 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [userError, setUserError] = useState(null);
   const [flash, setFlash] = useState(initial.flash);
+  const previousPath = useRef(pathname);
 
   const loggedIn = isTokenValid(token);
-
-  const previousPath = useRef(pathname);
 
   useEffect(() => {
     const previous = previousPath.current;
     previousPath.current = pathname;
     if (previous !== pathname) setFlash(current => (current?.path === previous ? null : current));
   }, [pathname]);
+
+  const showFlash = useCallback((text, type = "success", path = pathname) => setFlash({ type, text, path }), [pathname]);
 
   const endSession = useCallback(
     (text, type = "error") => {
@@ -52,14 +55,14 @@ export function AuthProvider({ children }) {
     async (apiCall, ...args) => {
       if (!isTokenValid(token)) {
         endSession(EXPIRED_TEXT);
-        throw new ApiError(401, EXPIRED_TEXT, true);
+        throw expiredError();
       }
       try {
         return await apiCall(token, ...args);
       } catch (error) {
         if (error.status === 401) {
           endSession(EXPIRED_TEXT);
-          throw new ApiError(401, EXPIRED_TEXT, true);
+          throw expiredError();
         }
         throw error;
       }
@@ -70,33 +73,34 @@ export function AuthProvider({ children }) {
   const reloadUser = useCallback(async () => {
     setUserError(null);
     try {
-      setUser(await withAuth(getUser, tokenUserId(token)));
+      setUser(await withAuth(getMe));
     } catch (error) {
       if (!error.handled) setUserError(error.message);
     }
-  }, [withAuth, token]);
+  }, [withAuth]);
 
   useEffect(() => {
     if (loggedIn && !user && !userError) reloadUser();
   }, [loggedIn, user, userError, reloadUser]);
 
   const startSession = async newToken => {
-    const currentUser = await getUser(newToken, tokenUserId(newToken));
+    const currentUser = await getMe(newToken);
     storage.set(TOKEN_KEY, newToken);
     setUser(currentUser);
     setUserError(null);
     setToken(newToken);
+    return currentUser;
   };
 
   const signIn = async (email, password) => {
     const { access_token } = await login(email, password);
-    await startSession(access_token);
+    return startSession(access_token);
   };
 
-  const signUp = async (email, password) => {
-    await register(email, password);
-    setFlash({ type: "success", text: "Konto zostało utworzone. Witaj w Vistula Fitness!", path: "/profile" });
-    await signIn(email, password);
+  const signUp = async account => {
+    await register(account);
+    setFlash({ type: "success", text: `Konto zostało utworzone. Witaj, ${account.firstName}!`, path: "/profile" });
+    return signIn(account.email, account.password);
   };
 
   const logout = useCallback(() => endSession("Wylogowano.", "success"), [endSession]);
@@ -107,8 +111,10 @@ export function AuthProvider({ children }) {
     user,
     userError,
     loggedIn,
+    isAdmin: user?.role === "admin",
     expiresAt: tokenExpiresAt(token),
     flash: flash?.path === pathname ? flash : null,
+    showFlash,
     signIn,
     signUp,
     logout,
