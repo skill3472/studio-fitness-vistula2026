@@ -1,6 +1,6 @@
 import os
 from collections.abc import Callable, Iterator
-from datetime import date
+from datetime import date, datetime, timedelta
 
 import pytest
 
@@ -25,8 +25,13 @@ from main import app
 from passes.models import PassAssign
 from passes.schema import ClientPass, PassType
 from passes.service import PassService
+from schedule.schema import ClassSession, ClassType, Room
+from schedule.service import ScheduleService
 
 TODAY = date(2026, 12, 6)
+# "Now" for the schedule: TODAY at 10:00, studio time.
+NOW = datetime(2026, 12, 6, 10, 0)
+TOMORROW_18 = datetime(2026, 12, 7, 18, 0)
 # Validity of a pass that is already expired on TODAY.
 OCTOBER = {"start": date(2026, 10, 1), "end": date(2026, 10, 31)}
 PASSWORD = "secret1"
@@ -44,6 +49,22 @@ def fast_hashing(monkeypatch: pytest.MonkeyPatch) -> None:
 def fixed_today(monkeypatch: pytest.MonkeyPatch) -> None:
     """Pass validity depends on "today"; pin it so tests are deterministic."""
     monkeypatch.setattr("passes.service.today", lambda: TODAY)
+
+
+@pytest.fixture(autouse=True)
+def fixed_now(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The schedule depends on the current time; pin it to NOW."""
+    monkeypatch.setattr("schedule.service.now", lambda: NOW)
+
+
+@pytest.fixture
+def at(monkeypatch: pytest.MonkeyPatch) -> Callable[[datetime], None]:
+    """Moves "now" for the schedule, e.g. to after a class has started."""
+
+    def _at(moment: datetime) -> None:
+        monkeypatch.setattr("schedule.service.now", lambda: moment)
+
+    return _at
 
 
 # --- Database and services ----------------------------------------------------
@@ -83,18 +104,40 @@ def types(db: Session, passes: PassService) -> dict[str, PassType]:
     return {t.name: t for t in db.query(PassType)}
 
 
+@pytest.fixture
+def schedule(db: Session, passes: PassService) -> ScheduleService:
+    service = ScheduleService(db)
+    service.seed()
+    return service
+
+
+@pytest.fixture
+def class_types(db: Session, schedule: ScheduleService) -> dict[str, ClassType]:
+    return {t.name: t for t in db.query(ClassType)}
+
+
+@pytest.fixture
+def rooms(db: Session, schedule: ScheduleService) -> dict[str, Room]:
+    return {r.name: r for r in db.query(Room)}
+
+
 # --- Users and passes ---------------------------------------------------------
 
 
 @pytest.fixture
 def register(auth: AuthService) -> Callable[..., User]:
-    def _register(email: str, role: Role = Role.CLIENT) -> User:
+    def _register(
+        email: str,
+        role: Role = Role.CLIENT,
+        first_name: str = "Jan",
+        last_name: str = "Kowalski",
+    ) -> User:
         return auth.create_user(
             UserRegister(
                 username=email,
                 password=PASSWORD,
-                first_name="Jan",
-                last_name="Kowalski",
+                first_name=first_name,
+                last_name=last_name,
             ),
             role=role,
         )
@@ -110,6 +153,48 @@ def client(register: Callable[..., User]) -> User:
 @pytest.fixture
 def admin(register: Callable[..., User]) -> User:
     return register("admin@example.com", role=Role.ADMIN)
+
+
+@pytest.fixture
+def trainer(register: Callable[..., User]) -> User:
+    return register("trener@example.com", role=Role.TRAINER, first_name="Anna")
+
+
+@pytest.fixture
+def add_session(
+    db: Session,
+    trainer: User,
+    class_types: dict[str, ClassType],
+    rooms: dict[str, Room],
+) -> Callable[..., ClassSession]:
+    """
+    Puts a class straight into the database, without the admin's checks, so that
+    tests can also have classes that already started. Tomorrow 18:00 by default.
+    """
+
+    def _add_session(
+        start: datetime = TOMORROW_18,
+        minutes: int = 60,
+        capacity: int = 12,
+        trainer_id: int | None = None,
+        room: str = "Sala 1",
+        class_type: str = "Joga",
+    ) -> ClassSession:
+        session = ClassSession(
+            class_type_id=class_types[class_type].id,
+            trainer_id=trainer_id or trainer.id,
+            room_id=rooms[room].id,
+            starts_at=start,
+            ends_at=start + timedelta(minutes=minutes),
+            capacity=capacity,
+            booked=0,
+        )
+        db.add(session)
+        db.commit()
+        db.refresh(session)
+        return session
+
+    return _add_session
 
 
 @pytest.fixture
@@ -197,3 +282,8 @@ def client_headers(client: User) -> dict[str, str]:
 @pytest.fixture
 def admin_headers(admin: User) -> dict[str, str]:
     return bearer(admin)
+
+
+@pytest.fixture
+def trainer_headers(trainer: User) -> dict[str, str]:
+    return bearer(trainer)

@@ -66,6 +66,10 @@ class User(UserBase):
     def is_admin(self) -> bool:
         return self.role == Role.ADMIN
 
+    @property
+    def is_client(self) -> bool:
+        return self.role == Role.CLIENT
+
 
 class UserRegister(BaseModel):
     """Registration payload. `username` is the user's e-mail address."""

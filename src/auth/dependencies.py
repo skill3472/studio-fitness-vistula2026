@@ -8,6 +8,24 @@ from auth.service import AuthService
 from common.db.dependencies import get_db
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/auth/login")
+optional_oauth2_scheme = OAuth2PasswordBearer(
+    tokenUrl="api/auth/login", auto_error=False
+)
+
+
+def get_optional_user(
+    token: str | None = Security(optional_oauth2_scheme), db: Session = Depends(get_db)
+) -> User | None:
+    """
+    The logged-in user, or None for a guest. For public pages (the schedule):
+    an invalid or expired token is treated as a guest, so it never hides the page.
+    """
+    if token is None:
+        return None
+    try:
+        return AuthService(db).get_current_user(token)
+    except UserException:
+        return None
 
 
 def get_user(

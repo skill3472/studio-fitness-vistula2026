@@ -7,6 +7,7 @@ from sqlalchemy import create_engine, pool
 # autogenerate compares against the database. Import every new one here.
 import auth.schema  # noqa: F401
 import passes.schema  # noqa: F401
+import schedule.schema  # noqa: F401
 from common.db.database import Base
 from config import settings
 

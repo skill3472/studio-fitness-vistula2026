@@ -2,6 +2,7 @@ import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.pool import StaticPool
 
@@ -39,15 +40,18 @@ def test_migrate_adopts_database_created_before_alembic(
     tmp_path, monkeypatch, failed_upgrade_before
 ):
     """
-    A database made by `create_all` is stamped instead of failing on startup, also
-    after a failed upgrade left an empty `alembic_version` table behind.
+    A database made by `create_all` (with the tables of the initial migration) is
+    stamped and then upgraded instead of failing on startup, also after a failed
+    upgrade left an empty `alembic_version` table behind.
     """
     from common.db import database
     from config import settings
 
     url = f"sqlite:///{tmp_path / 'old.db'}"
     engine = create_engine(url)
-    Base.metadata.create_all(engine)
+    Base.metadata.create_all(
+        engine, tables=[Base.metadata.tables[t] for t in database.INITIAL_TABLES]
+    )
     if failed_upgrade_before:
         with engine.begin() as connection:
             connection.execute(
@@ -60,5 +64,6 @@ def test_migrate_adopts_database_created_before_alembic(
 
     with engine.connect() as connection:
         context = MigrationContext.configure(connection)
-        assert context.get_current_revision() == database.INITIAL_REVISION
+        head = ScriptDirectory.from_config(alembic_config()).get_current_head()
+        assert context.get_current_revision() == head
     engine.dispose()

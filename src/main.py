@@ -17,6 +17,9 @@ from common.router import router as common_router
 from config import settings
 from passes.router import router as passes_router
 from passes.service import PassService
+from schedule.router import reservations_router
+from schedule.router import router as schedule_router
+from schedule.service import ScheduleService
 
 api_router = APIRouter(prefix="/api")
 front_router = APIRouter(prefix="", tags=["Frontend"])
@@ -25,6 +28,10 @@ api_router.include_router(common_router, prefix="", tags=["Common"])
 api_router.include_router(auth_router, prefix="/auth", tags=["Auth"])
 api_router.include_router(passes_router, prefix="/passes", tags=["Passes"])
 api_router.include_router(clients_router, prefix="/clients", tags=["Clients"])
+api_router.include_router(schedule_router, prefix="/schedule", tags=["Schedule"])
+api_router.include_router(
+    reservations_router, prefix="/reservations", tags=["Reservations"]
+)
 
 
 @asynccontextmanager
@@ -32,8 +39,14 @@ async def lifespan(app: FastAPI):
     migrate()
     with SessionLocal() as db:
         PassService(db).seed_pass_types()
+        ScheduleService(db).seed()
+        auth = AuthService(db)
         if settings.ADMIN_EMAIL and settings.ADMIN_PASSWORD:
-            AuthService(db).ensure_admin(settings.ADMIN_EMAIL, settings.ADMIN_PASSWORD)
+            auth.ensure_admin(settings.ADMIN_EMAIL, settings.ADMIN_PASSWORD)
+        for trainer in settings.TRAINERS:
+            auth.ensure_trainer(
+                trainer.email, trainer.password, trainer.first_name, trainer.last_name
+            )
     yield
 
 

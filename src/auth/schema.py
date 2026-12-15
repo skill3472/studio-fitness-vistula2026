@@ -10,6 +10,7 @@ from common.db.database import Base
 class Role(str, enum.Enum):
     CLIENT = "client"
     ADMIN = "admin"
+    TRAINER = "trainer"
 
 
 class User(Base):
