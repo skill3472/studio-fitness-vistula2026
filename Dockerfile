@@ -1,4 +1,3 @@
-# Etap 1: Budowanie frontendu (React + Vite)
 FROM node:22-alpine AS frontend-builder
 WORKDIR /app/frontend
 
