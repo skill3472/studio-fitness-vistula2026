@@ -1,8 +1,8 @@
 .git
 .venv
-__pycache__
-*.pyc
-*.db
+**/__pycache__
+**/*.pyc
+**/*.db
 .env
 frontend/node_modules
 public

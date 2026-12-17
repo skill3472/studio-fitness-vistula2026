@@ -18,6 +18,22 @@ Celem projektu jest zbudowanie systemu do obsługi studia fitness i treningów p
 |73756|Analityk|-|
 |78417|DevOps|-|
 
+## Uruchomienie w Dockerze
+```sh
+cp .env.example .env          # jeśli nie masz jeszcze pliku .env
+docker compose up --build -d
+```
+Przed pierwszym startem zmień w `.env` wartości `JWT_SECRET_KEY` i `ADMIN_PASSWORD`. Klucz możesz wygenerować poleceniem `openssl rand -hex 32`. Odkomentuj też i uzupełnij `TRAINERS`, bo bez trenera nie da się dodać zajęć. Konta są tworzone przy starcie, a późniejsza zmiana haseł w `.env` nie zmienia haseł istniejących kont.
+
+Aplikacja działa pod adresem http://localhost:8000.
+```sh
+docker compose ps             # stan kontenera (healthy / unhealthy)
+docker compose logs -f app    # logi
+docker compose down           # zatrzymanie, dane zostają
+docker compose down -v        # zatrzymanie i USUNIĘCIE bazy danych
+```
+Baza SQLite leży w wolumenie `studio_data`.
+
 ## Migracje bazy danych (Alembic)
 Schemat bazy jest zarządzany przez [Alembic](https://alembic.sqlalchemy.org/), a migracje znajdują się w `alembic/versions/`. Aplikacja przy starcie sama wykonuje `alembic upgrade head`, więc lokalnie wystarczy ją uruchomić. Adres bazy jest brany z `DATABASE_URL` (zmienna środowiskowa lub `.env`).
 
