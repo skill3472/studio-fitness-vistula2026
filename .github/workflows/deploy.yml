@@ -21,6 +21,7 @@ jobs:
           JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          TIMEZONE: ${{ vars.TIMEZONE }}
         run: |
           install -d -m 700 ~/.ssh
           echo "$SSH_KEY" > ~/.ssh/id_ed25519
@@ -29,8 +30,12 @@ jobs:
 
           rsync -az --delete --exclude .git --exclude .env ./ "$VPS_USER@$VPS_HOST:app/"
 
-          printf 'JWT_SECRET_KEY=%s\nADMIN_EMAIL=%s\nADMIN_PASSWORD=%s\nTIMEZONE=Europe/Warsaw\n' \
-            "$JWT_SECRET_KEY" "$ADMIN_EMAIL" "$ADMIN_PASSWORD" > .env
+          {
+            printf 'JWT_SECRET_KEY=%s\n' "$JWT_SECRET_KEY"
+            printf 'ADMIN_EMAIL=%s\n' "$ADMIN_EMAIL"
+            printf 'ADMIN_PASSWORD=%s\n' "$ADMIN_PASSWORD"
+            printf 'TIMEZONE=%s\n' "$TIMEZONE"
+          } > .env
           scp .env "$VPS_USER@$VPS_HOST:app/.env"
 
           ssh "$VPS_USER@$VPS_HOST" 'cd app && docker compose up -d --build'
