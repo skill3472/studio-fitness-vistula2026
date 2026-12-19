@@ -15,6 +15,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  UV_VERSION: "0.9.30" # keep in sync with the uv image tag in Dockerfile
+
 jobs:
   lint:
     name: Ruff
@@ -27,8 +30,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          # Same uv as in the Dockerfile.
-          version: "0.9.30"
+          version: ${{ env.UV_VERSION }}
 
       - name: Install dependencies
         run: uv sync --locked
@@ -47,8 +49,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          # Same uv as in the Dockerfile.
-          version: "0.9.30"
+          version: ${{ env.UV_VERSION }}
 
       - name: Install dependencies
         run: uv sync --locked
