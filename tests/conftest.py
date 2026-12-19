@@ -8,6 +8,8 @@ import pytest
 # creates the engine from DATABASE_URL at import time.
 os.environ["JWT_SECRET_KEY"] = "test-secret-key-at-least-32-bytes-long"
 os.environ["DATABASE_URL"] = "sqlite://"
+# Expected times in the tests are Warsaw time, whatever TIMEZONE is in .env.
+os.environ["TIMEZONE"] = "Europe/Warsaw"
 
 import bcrypt
 from fastapi.testclient import TestClient
