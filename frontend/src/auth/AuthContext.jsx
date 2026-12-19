@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router";
 import { ApiError } from "../api/client";
 import { getMe, login, register } from "../api/auth";
 import { storage } from "../lib/storage";
+import { ROLES } from "../lib/roles";
 import { isTokenValid, tokenExpiresAt } from "../lib/token";
 
 const TOKEN_KEY = "vf.token";
@@ -111,7 +112,10 @@ export function AuthProvider({ children }) {
     user,
     userError,
     loggedIn,
-    isAdmin: user?.role === "admin",
+    role: user?.role ?? null,
+    isAdmin: user?.role === ROLES.ADMIN,
+    isTrainer: user?.role === ROLES.TRAINER,
+    isClient: user?.role === ROLES.CLIENT,
     expiresAt: tokenExpiresAt(token),
     flash: flash?.path === pathname ? flash : null,
     showFlash,

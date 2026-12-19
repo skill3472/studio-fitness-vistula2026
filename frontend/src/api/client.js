@@ -6,6 +6,13 @@ const FIELD_LABELS = {
   pass_type_id: "rodzaj karnetu",
   start_date: "data początku",
   end_date: "data końca",
+  class_type_id: "rodzaj zajęć",
+  trainer_id: "trener",
+  room_id: "sala",
+  date: "data",
+  start_time: "godzina rozpoczęcia",
+  end_time: "godzina zakończenia",
+  capacity: "limit miejsc",
 };
 
 const TYPE_MESSAGES = {
@@ -15,6 +22,8 @@ const TYPE_MESSAGES = {
   date_from_datetime_parsing: "Niepoprawna data.",
   date_parsing: "Niepoprawna data.",
   int_parsing: "Niepoprawna wartość.",
+  time_parsing: "Niepoprawna godzina.",
+  greater_than_equal: "Limit musi wynosić co najmniej 1.",
 };
 
 export class ApiError extends Error {
@@ -76,7 +85,7 @@ export const request = async (path, { method = "GET", json, form, token, message
     throw new ApiError(0, "Brak połączenia z serwerem.");
   }
 
-  const data = await response.json().catch(() => null);
+  const data = response.status === 204 ? null : await response.json().catch(() => null);
   if (response.ok) return data;
   throw new ApiError(response.status, messageFor(response.status, data?.detail, messages), {
     fields: response.status === 422 ? fieldErrors(data?.detail) : {},

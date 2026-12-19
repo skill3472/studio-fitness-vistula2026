@@ -31,7 +31,7 @@ function MyPass() {
 }
 
 export default function ProfilePage() {
-  const { user, userError, reloadUser, logout, isAdmin } = useAuth();
+  const { user, userError, reloadUser, logout, isAdmin, isTrainer, isClient } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
 
   const refresh = async () => {
@@ -67,7 +67,7 @@ export default function ProfilePage() {
             <p>{user.username}</p>
           </div>
         </div>
-        <UserDetails user={user} showRole={isAdmin} />
+        <UserDetails user={user} showRole={!isClient} />
         <div className="actions">
           <button className="btn" type="button" onClick={refresh} disabled={refreshing}>
             {refreshing ? "Odświeżanie…" : "Odśwież dane"}
@@ -77,12 +77,22 @@ export default function ProfilePage() {
               Panel recepcji
             </Link>
           )}
+          {isTrainer && (
+            <Link className="btn primary" to="/trainer/sessions">
+              Moje zajęcia
+            </Link>
+          )}
+          {isClient && (
+            <Link className="btn primary" to="/reservations">
+              Moje rezerwacje
+            </Link>
+          )}
           <button className="btn" type="button" onClick={logout}>
             Wyloguj się
           </button>
         </div>
       </section>
-      {!isAdmin && <MyPass />}
+      {isClient && <MyPass />}
     </div>
   );
 }

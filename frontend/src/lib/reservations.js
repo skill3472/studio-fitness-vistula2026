@@ -1,6 +1,4 @@
-export const CANCEL_LIMIT_HOURS = 12;
-
-const HOUR = 3600000;
+import { mapSession } from "./schedule";
 
 export const STATUS = {
   ACTIVE: "active",
@@ -16,19 +14,17 @@ export const STATUS_LABELS = {
   [STATUS.COMPLETED]: "Odbyta",
 };
 
-export const effectiveStatus = (reservation, now) =>
-  reservation.status === STATUS.ACTIVE && reservation.end <= now ? STATUS.COMPLETED : reservation.status;
+export const mapReservation = reservation => ({
+  id: reservation.id,
+  status: reservation.status,
+  cancellable: reservation.cancellable,
+  session: mapSession(reservation.session),
+});
 
-export const canCancel = (reservation, now) =>
-  effectiveStatus(reservation, now) === STATUS.ACTIVE && reservation.start - now >= CANCEL_LIMIT_HOURS * HOUR;
+const isUpcoming = (reservation, now) =>
+  reservation.session.end > now && (reservation.status === STATUS.ACTIVE || reservation.status === STATUS.CLASS_CANCELLED);
 
-export const isUpcoming = (reservation, now) => {
-  const status = effectiveStatus(reservation, now);
-  return reservation.start > now && (status === STATUS.ACTIVE || status === STATUS.CLASS_CANCELLED);
-};
-
-export const splitReservations = (reservations, now) => {
-  const upcoming = reservations.filter(item => isUpcoming(item, now)).sort((a, b) => a.start - b.start);
-  const history = reservations.filter(item => !isUpcoming(item, now)).sort((a, b) => b.start - a.start);
-  return { upcoming, history };
-};
+export const splitReservations = (reservations, now) => ({
+  upcoming: reservations.filter(item => isUpcoming(item, now)).sort((a, b) => a.session.start - b.session.start),
+  history: reservations.filter(item => !isUpcoming(item, now)).sort((a, b) => b.session.start - a.session.start),
+});
