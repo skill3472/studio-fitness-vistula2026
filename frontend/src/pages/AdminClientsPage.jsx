@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { listClients } from "../api/clients";
 import { useAuth } from "../auth/AuthContext";
+import AdminTabs from "../components/AdminTabs";
 import AsyncState from "../components/AsyncState";
 import { useAsync } from "../hooks";
 import { formatDay, parseApiDate } from "../lib/date";
@@ -30,6 +31,7 @@ export default function AdminClientsPage() {
         </div>
         {clients.data && <span className="count-pill">Klienci: {clients.data.length}</span>}
       </div>
+      <AdminTabs />
 
       <div className="card">
         <label className="field search-field">

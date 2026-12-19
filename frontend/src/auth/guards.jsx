@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Navigate, Outlet } from "react-router";
+import { homeForRole } from "../lib/roles";
 import { useAuth } from "./AuthContext";
 
 export function RequireAuth() {
@@ -14,20 +15,15 @@ export function RequireAuth() {
   return expired ? null : <Navigate to="/login" replace />;
 }
 
-export function RequireAdmin() {
-  const { user, userError, isAdmin } = useAuth();
+export function RequireRole({ role }) {
+  const { user, userError } = useAuth();
   if (!user) return <div className="loading">{userError ?? "Wczytywanie…"}</div>;
-  return isAdmin ? <Outlet /> : <Navigate to="/profile" replace />;
-}
-
-export function RequireClient() {
-  const { user, isAdmin } = useAuth();
-  if (!user) return <div className="loading">Wczytywanie…</div>;
-  return isAdmin ? <Navigate to="/admin/clients" replace /> : <Outlet />;
+  return user.role === role ? <Outlet /> : <Navigate to={homeForRole(user.role)} replace />;
 }
 
 export function GuestOnly() {
-  const { loggedIn, isAdmin } = useAuth();
+  const { loggedIn, role, userError } = useAuth();
   if (!loggedIn) return <Outlet />;
-  return <Navigate to={isAdmin ? "/admin/clients" : "/profile"} replace />;
+  if (!role) return userError ? <Navigate to="/profile" replace /> : <div className="loading">Wczytywanie…</div>;
+  return <Navigate to={homeForRole(role)} replace />;
 }

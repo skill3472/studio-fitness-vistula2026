@@ -36,7 +36,7 @@ function SkeletonCard() {
 }
 
 export default function OfferPage() {
-  const { loggedIn, isAdmin } = useAuth();
+  const { loggedIn, isAdmin, isClient } = useAuth();
   const types = useAsync(getPassTypes, []);
   const list = types.data ?? [];
 
@@ -92,11 +92,11 @@ export default function OfferPage() {
             <>
               Karnety klientom przypiszesz w <Link to="/admin/clients">panelu recepcji</Link>.
             </>
-          ) : loggedIn ? (
+          ) : loggedIn && isClient ? (
             <>
               Stan swojego karnetu sprawdzisz w zakładce <Link to="/profile">Mój profil</Link>.
             </>
-          ) : (
+          ) : loggedIn ? null : (
             <>
               <Link to="/register">Załóż konto</Link>, żeby recepcja mogła przypisać Ci karnet.
             </>

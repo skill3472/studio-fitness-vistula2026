@@ -1,6 +1,5 @@
 import { formatDate, parseApiDate } from "../lib/date";
-
-const ROLE_LABELS = { client: "Klient", admin: "Recepcja (admin)" };
+import { ROLE_LABELS } from "../lib/roles";
 
 export default function UserDetails({ user, showRole = false }) {
   return (

@@ -4,6 +4,7 @@ import { useFormSubmit } from "../auth/useFormSubmit";
 import Alert from "../components/Alert";
 import Field from "../components/Field";
 import FlashMessage from "../components/FlashMessage";
+import { homeForRole } from "../lib/roles";
 import { collectErrors, emailError, passwordError } from "../lib/validation";
 
 export default function LoginPage() {
@@ -17,7 +18,7 @@ export default function LoginPage() {
     });
     if (Object.keys(errors).length) return errors;
     const user = await signIn(email, password);
-    navigate(user.role === "admin" ? "/admin/clients" : "/profile", { replace: true });
+    navigate(homeForRole(user.role), { replace: true });
   });
 
   return (

@@ -1,9 +1,11 @@
 import { HashRouter, Navigate, Route, Routes } from "react-router";
 import { AuthProvider } from "./auth/AuthContext";
-import { GuestOnly, RequireAdmin, RequireAuth, RequireClient } from "./auth/guards";
+import { GuestOnly, RequireAuth, RequireRole } from "./auth/guards";
 import Layout from "./components/Layout";
+import { ROLES } from "./lib/roles";
 import AdminClientPage from "./pages/AdminClientPage";
 import AdminClientsPage from "./pages/AdminClientsPage";
+import AdminSchedulePage from "./pages/AdminSchedulePage";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import OfferPage from "./pages/OfferPage";
@@ -11,6 +13,7 @@ import ProfilePage from "./pages/ProfilePage";
 import RegisterPage from "./pages/RegisterPage";
 import ReservationsPage from "./pages/ReservationsPage";
 import SchedulePage from "./pages/SchedulePage";
+import TrainerSessionsPage from "./pages/TrainerSessionsPage";
 
 export default function App() {
   return (
@@ -27,12 +30,17 @@ export default function App() {
             </Route>
             <Route element={<RequireAuth />}>
               <Route path="/profile" element={<ProfilePage />} />
-              <Route element={<RequireClient />}>
+              <Route element={<RequireRole role={ROLES.CLIENT} />}>
                 <Route path="/reservations" element={<ReservationsPage />} />
               </Route>
-              <Route element={<RequireAdmin />}>
+              <Route element={<RequireRole role={ROLES.ADMIN} />}>
+                <Route path="/admin" element={<Navigate to="/admin/clients" replace />} />
                 <Route path="/admin/clients" element={<AdminClientsPage />} />
                 <Route path="/admin/clients/:id" element={<AdminClientPage />} />
+                <Route path="/admin/schedule" element={<AdminSchedulePage />} />
+              </Route>
+              <Route element={<RequireRole role={ROLES.TRAINER} />}>
+                <Route path="/trainer/sessions" element={<TrainerSessionsPage />} />
               </Route>
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

@@ -15,11 +15,13 @@ const TITLES = {
   "/register": "Rejestracja",
   "/profile": "Mój profil",
   "/reservations": "Moje rezerwacje",
-  "/admin/clients": "Panel recepcji",
+  "/admin/clients": "Klienci · Panel recepcji",
+  "/admin/schedule": "Grafik · Panel recepcji",
+  "/trainer/sessions": "Moje zajęcia",
 };
 
 export default function Layout() {
-  const { loggedIn, user, logout, isAdmin } = useAuth();
+  const { loggedIn, user, logout, isAdmin, isTrainer, isClient } = useAuth();
   const { pathname } = useLocation();
   const health = useHealth();
 
@@ -43,7 +45,13 @@ export default function Layout() {
             <span className="nav-divider" />
             {loggedIn ? (
               <>
-                {isAdmin ? <NavLink to="/admin/clients">Panel recepcji</NavLink> : <NavLink to="/reservations">Moje rezerwacje</NavLink>}
+                {isAdmin && (
+                  <NavLink to="/admin/clients" className={pathname.startsWith("/admin") ? "active" : ""}>
+                    Panel recepcji
+                  </NavLink>
+                )}
+                {isTrainer && <NavLink to="/trainer/sessions">Moje zajęcia</NavLink>}
+                {isClient && <NavLink to="/reservations">Moje rezerwacje</NavLink>}
                 <NavLink to="/profile">Mój profil</NavLink>
                 <button className="linklike" type="button" onClick={logout}>
                   Wyloguj
@@ -52,6 +60,7 @@ export default function Layout() {
                   <span className="chip" title={user.username}>
                     {user.first_name} {user.last_name}
                     {isAdmin && <span className="chip-tag">admin</span>}
+                    {isTrainer && <span className="chip-tag">trener</span>}
                   </span>
                 )}
               </>
