@@ -117,6 +117,12 @@ export default function SessionDialog({ session, onClose, onChanged }) {
             <dd>{session.trainer}</dd>
             <dt>Sala</dt>
             <dd>{session.room}</dd>
+            {session.client && (
+              <>
+                <dt>Dla</dt>
+                <dd>{session.client} (trening personalny)</dd>
+              </>
+            )}
             <dt>Miejsca</dt>
             <dd className={session.cancelled ? "text-danger" : ""}>{session.cancelled ? "Zajęcia odwołane" : capacityLabel(session)}</dd>
           </dl>

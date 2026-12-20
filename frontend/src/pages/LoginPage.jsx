@@ -29,6 +29,9 @@ export default function LoginPage() {
       <form onSubmit={form.onSubmit} noValidate>
         <Field name="email" label="E-mail" type="email" autoComplete="email" inputMode="email" error={form.errors.email} autoFocus />
         <Field name="password" label="Hasło" type="password" autoComplete="current-password" error={form.errors.password} />
+        <p className="field-link">
+          <Link to="/reset-password">Nie pamiętasz hasła?</Link>
+        </p>
         {form.formError && <Alert>{form.formError}</Alert>}
         <button className="btn primary" type="submit" disabled={form.submitting}>
           {form.submitting ? "Logowanie…" : "Zaloguj się"}

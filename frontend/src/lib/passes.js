@@ -41,3 +41,7 @@ export const defaultEndDate = (startDate, type) => {
   const start = parseLocalDate(startDate);
   return toIsoDate(new Date(start.getFullYear(), start.getMonth(), start.getDate() + type.duration_days - 1));
 };
+
+const priceFormat = new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN" });
+
+export const formatPrice = value => priceFormat.format(Number(value));
