@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { getMyPass } from "../api/passes";
+import { getExtraEntryPrice, getMyPass, getMyPasses } from "../api/passes";
 import { useAuth } from "../auth/AuthContext";
 import Alert from "../components/Alert";
 import AsyncState from "../components/AsyncState";
@@ -8,10 +8,15 @@ import FlashMessage from "../components/FlashMessage";
 import PassCard from "../components/PassCard";
 import UserDetails from "../components/UserDetails";
 import { useAsync } from "../hooks";
+import { formatPrice } from "../lib/passes";
 
 function MyPass() {
   const { withAuth, token } = useAuth();
   const myPass = useAsync(() => withAuth(getMyPass), [token]);
+  const allPasses = useAsync(() => withAuth(getMyPasses), [token]);
+  const price = useAsync(getExtraEntryPrice, []);
+  const current = myPass.data;
+  const upcoming = (allPasses.data ?? []).filter(item => item.status === "upcoming" && item.id !== current?.id).reverse();
 
   return (
     <section className="card">
@@ -25,7 +30,23 @@ function MyPass() {
           </Link>
         </div>
       )}
-      {myPass.data && <PassCard clientPass={myPass.data} />}
+      {current && <PassCard clientPass={current} />}
+      {current?.status === "exhausted" && (
+        <Alert type="info">
+          Wejścia na tym karnecie się skończyły. Możesz dokupić wejścia w recepcji studia
+          {price.data?.price ? ` (${formatPrice(price.data.price)} za wejście)` : ""}. Karnetu na kolejny okres nie można wykorzystać wcześniej.
+        </Alert>
+      )}
+      {upcoming.length > 0 && (
+        <>
+          <h3 className="section-title">Kolejne karnety</h3>
+          <div className="pass-history">
+            {upcoming.map(item => (
+              <PassCard key={item.id} clientPass={item} compact />
+            ))}
+          </div>
+        </>
+      )}
     </section>
   );
 }

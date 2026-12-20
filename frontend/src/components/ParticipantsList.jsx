@@ -1,19 +1,25 @@
 import { cancelReservation } from "../api/reservations";
 import { getParticipants } from "../api/schedule";
 import { useAuth } from "../auth/AuthContext";
-import { useAsync } from "../hooks";
+import { useAsync, useNow } from "../hooks";
+import { parseApiDate } from "../lib/date";
+import { CANCEL_LIMIT_HOURS } from "../lib/schedule";
 import AsyncState from "./AsyncState";
 import ConfirmButton from "./ConfirmButton";
 
 export default function ParticipantsList({ sessionId, canCancel = false, onChanged, onMessage }) {
   const { withAuth, token } = useAuth();
+  const now = useNow();
   const state = useAsync(() => withAuth(getParticipants, sessionId), [sessionId, token]);
   const data = state.data;
+  const late = data ? parseApiDate(data.session.starts_at) - now < CANCEL_LIMIT_HOURS * 3600000 : false;
 
-  const cancel = async participant => {
+  const cancel = async (participant, refundException) => {
     try {
-      await withAuth(cancelReservation, participant.reservation_id);
-      onMessage?.({ type: "success", text: `Anulowano rezerwację: ${participant.first_name} ${participant.last_name}. Miejsce i wejście wróciły.` });
+      const result = await withAuth(cancelReservation, participant.reservation_id, { refundException });
+      const name = `${participant.first_name} ${participant.last_name}`;
+      const outcome = result.entry_returned ? "Miejsce i wejście wróciły." : "Miejsce wróciło, wejście nie (mniej niż 12 h do zajęć).";
+      onMessage?.({ type: "success", text: `Anulowano rezerwację: ${name}. ${outcome}` });
       state.reload();
       onChanged?.();
     } catch (error) {
@@ -41,11 +47,12 @@ export default function ParticipantsList({ sessionId, canCancel = false, onChang
                   {canCancel && (
                     <ConfirmButton
                       label="Anuluj rezerwację"
-                      question="Anulować?"
+                      question={late ? "Do zajęć mniej niż 12 h, wejście nie wróci. Anulować?" : "Anulować?"}
+                      option={late ? "Wyjątek: zwróć wejście" : undefined}
                       confirmLabel="Tak"
                       busyLabel="Anulowanie…"
                       danger
-                      onConfirm={() => cancel(participant)}
+                      onConfirm={refundException => cancel(participant, refundException)}
                     />
                   )}
                 </li>

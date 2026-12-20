@@ -49,6 +49,8 @@ export const mapSession = session => ({
   limit: session.capacity,
   free: session.free,
   cancelled: session.cancelled,
+  clientId: session.client?.id ?? null,
+  client: session.client ? `${session.client.first_name} ${session.client.last_name}` : null,
   bookedByMe: session.booked_by_me,
   localDate: session.starts_at.slice(0, 10),
   localStart: session.starts_at.slice(11, 16),
