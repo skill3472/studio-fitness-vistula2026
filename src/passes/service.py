@@ -10,14 +10,22 @@ from config import settings
 from passes.exceptions import (
     ActivePassExists,
     ClientNotFound,
+    ClientPassNotFound,
     InvalidValidityPeriod,
     NoActivePass,
     NoEntriesLeft,
     PassDoesNotCoverDate,
     PassTypeNotFound,
+    TopUpRefused,
 )
-from passes.models import ClientPassRead, PassAssign, PassStatus, PassTypeRead
-from passes.schema import ClientPass, PassKind, PassType, PassUsage
+from passes.models import (
+    ClientPassRead,
+    PassAssign,
+    PassStatus,
+    PassTopUpRead,
+    PassTypeRead,
+)
+from passes.schema import ClientPass, PassKind, PassTopUp, PassType, PassUsage
 
 # Offer loaded on startup when the pass_types table is empty (Z7).
 DEFAULT_PASS_TYPES: list[dict] = [
@@ -60,6 +68,18 @@ def pass_type_read(pass_type: PassType) -> PassTypeRead:
         entries=pass_type.entries,
         duration_days=pass_type.duration_days,
         unlimited=pass_type.kind == PassKind.TIME,
+    )
+
+
+def top_up_read(top_up: PassTopUp) -> PassTopUpRead:
+    price = top_up.price_per_entry
+    return PassTopUpRead(
+        id=top_up.id,
+        client_pass_id=top_up.client_pass_id,
+        entries=top_up.entries,
+        price_per_entry=price,
+        total_price=None if price is None else price * top_up.entries,
+        created_at=top_up.created_at,
     )
 
 
@@ -138,14 +158,25 @@ class PassService:
             ).scalars()
         )
 
-    def _blocking_pass(self, user_id: int, on: date) -> ClientPass | None:
+    def _overlapping_pass(
+        self, user_id: int, start: date, end: date, exclude_id: int | None = None
+    ) -> ClientPass | None:
         """
-        The pass that prevents assigning another one (BR-01-03): not expired and
-        still usable. An upcoming pass also counts. A used-up quantity pass does
-        not, so the reception can sell the next one right away.
+        A pass that prevents another one in [start, end] (BR-01-03, PO decision
+        sfv-10: one pass per billing period): not expired, still usable and valid
+        on at least one of those days. A used-up quantity pass does not count, so
+        the reception can sell the next one right away (sfv-6). A pass for a later
+        period can be assigned in advance (sfv-7).
         """
+        now = today()
         for client_pass in self.list_client_passes(user_id):
-            if client_pass.end_date >= on and _has_entries(client_pass):
+            if (
+                client_pass.id != exclude_id
+                and client_pass.end_date >= now
+                and _has_entries(client_pass)
+                and client_pass.start_date <= end
+                and client_pass.end_date >= start
+            ):
                 return client_pass
         return None
 
@@ -153,13 +184,21 @@ class PassService:
         self, user_id: int, data: PassAssign, assigned_by_id: int | None = None
     ) -> ClientPass:
         """
-        Assigns a pass to a client.
+        Assigns a pass to a client, also in advance for a later period.
+
+        Args:
+            user_id (int): The client
+            data (PassAssign): Pass type and validity period
+            assigned_by_id (int | None): The admin who assigns it
+
+        Returns:
+            ClientPass: The new pass
 
         Raises:
             ClientNotFound: The user does not exist or is not a client.
             PassTypeNotFound: The pass type does not exist or is not offered.
             InvalidValidityPeriod: The end date is before the start date or today.
-            ActivePassExists: The client already has an active pass.
+            ActivePassExists: Another usable pass is valid on some day of the period.
         """
         self.get_client(user_id)
 
@@ -174,7 +213,7 @@ class PassService:
         if end_date < data.start_date or end_date < today():
             raise InvalidValidityPeriod()
 
-        if self._blocking_pass(user_id, today()) is not None:
+        if self._overlapping_pass(user_id, data.start_date, end_date) is not None:
             raise ActivePassExists()
 
         client_pass = ClientPass(
@@ -191,25 +230,112 @@ class PassService:
         self.db.refresh(client_pass)
         return client_pass
 
+    # --- Extra entries (US-01-08, PO decision sfv-7) ---------------------------
+
+    def top_up(
+        self, user_id: int, pass_id: int, entries: int, added_by_id: int | None = None
+    ) -> PassTopUp:
+        """
+        Adds extra entries to a client's used-up quantity pass, at the price set in
+        EXTRA_ENTRY_PRICE. The reception takes the payment; nothing is paid online.
+
+        Args:
+            user_id (int): The client
+            pass_id (int): The client's pass
+            entries (int): How many entries to add
+            added_by_id (int | None): The admin who adds them
+
+        Returns:
+            PassTopUp: The record of the top-up, with its price
+
+        Raises:
+            ClientNotFound: The user does not exist or is not a client.
+            ClientPassNotFound: The pass does not exist or is someone else's.
+            TopUpRefused: The pass is a time pass.
+            TopUpRefused: The pass has expired.
+            TopUpRefused: The pass still has entries left.
+            ActivePassExists: Another usable pass covers the same days.
+        """
+        self.get_client(user_id)
+        client_pass = self.db.get(ClientPass, pass_id)
+        if client_pass is None or client_pass.user_id != user_id:
+            raise ClientPassNotFound()
+        if _is_unlimited(client_pass):
+            raise TopUpRefused("Karnet czasowy nie ma limitu wejść")
+        if client_pass.end_date < today():
+            raise TopUpRefused("Karnet wygasł")
+        if _has_entries(client_pass):
+            raise TopUpRefused("Karnet ma jeszcze wolne wejścia")
+        if (
+            self._overlapping_pass(
+                user_id, client_pass.start_date, client_pass.end_date, client_pass.id
+            )
+            is not None
+        ):
+            raise ActivePassExists()
+
+        try:
+            # Only while the pass is still used up, so two clicks add entries once.
+            result = cast(
+                CursorResult,
+                self.db.execute(
+                    update(ClientPass)
+                    .where(
+                        ClientPass.id == client_pass.id, ClientPass.entries_left == 0
+                    )
+                    .values(
+                        entries_left=entries,
+                        entries_total=ClientPass.entries_total + entries,
+                    )
+                    .execution_options(synchronize_session=False)
+                ),
+            )
+            if result.rowcount != 1:
+                raise TopUpRefused("Karnet ma jeszcze wolne wejścia")
+            top_up = PassTopUp(
+                client_pass_id=client_pass.id,
+                entries=entries,
+                price_per_entry=settings.EXTRA_ENTRY_PRICE,
+                added_by_id=added_by_id,
+            )
+            self.db.add(top_up)
+            self.db.commit()
+        except BaseException:
+            self.db.rollback()
+            raise
+        self.db.refresh(top_up)
+        return top_up
+
+    def list_top_ups(self, pass_id: int) -> list[PassTopUp]:
+        return list(
+            self.db.execute(
+                select(PassTopUp)
+                .where(PassTopUp.client_pass_id == pass_id)
+                .order_by(PassTopUp.id)
+            ).scalars()
+        )
+
     def get_current_pass(self, user_id: int) -> ClientPass | None:
         """
-        The pass to show to the client in "Mój karnet":
-        a usable, not expired pass (the current one before an upcoming one);
-        otherwise a used-up one; otherwise the most recently expired one, so the
-        client sees it marked as expired. None when the client never had a pass.
+        The pass to show to the client in "Mój karnet": the one valid today
+        (a usable one first, else a used-up one, so the client sees that entries
+        ran out); otherwise the nearest upcoming one; otherwise the most recently
+        expired one, so the client sees it marked as expired. None when the
+        client never had a pass.
         """
         passes = self.list_client_passes(user_id)
         if not passes:
             return None
         now = today()
-        not_expired = sorted(
-            (p for p in passes if p.end_date >= now), key=lambda p: (p.start_date, p.id)
-        )
-        usable = [p for p in not_expired if _has_entries(p)]
-        if usable:
-            return usable[0]
-        if not_expired:
-            return not_expired[0]
+        by_start = sorted(passes, key=lambda p: (p.start_date, p.id))
+        current = [p for p in by_start if p.start_date <= now <= p.end_date]
+        if current:
+            usable = [p for p in current if _has_entries(p)]
+            return (usable or current)[0]
+        upcoming = [p for p in by_start if p.start_date > now]
+        if upcoming:
+            usable = [p for p in upcoming if _has_entries(p)]
+            return (usable or upcoming)[0]
         return max(passes, key=lambda p: (p.end_date, p.id))
 
     # --- Reservation support (US-01-06, US-01-07) ------------------------------

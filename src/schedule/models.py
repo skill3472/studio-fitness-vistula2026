@@ -51,6 +51,16 @@ class TrainerRead(BaseModel):
     last_name: str
 
 
+class SessionClientRead(BaseModel):
+    """The client a personal training is for (sfv-19)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    first_name: str
+    last_name: str
+
+
 # --- Classes in the schedule --------------------------------------------------------
 
 
@@ -64,10 +74,17 @@ class SessionCreate(BaseModel):
     start_time: dt.time
     end_time: dt.time
     capacity: Capacity
+    client_id: int | None = Field(
+        default=None,
+        description="Personal training: the only client who sees and can book it (capacity 1).",
+    )
 
 
 class SessionUpdate(BaseModel):
-    """Changes to a class (US-02-05). Fields left out (or null) stay as they are."""
+    """
+    Changes to a class (US-02-05). Fields left out (or null) stay as they are,
+    except `client_id`: an explicit null turns a personal training into an open class.
+    """
 
     class_type_id: int | None = None
     trainer_id: int | None = None
@@ -76,6 +93,7 @@ class SessionUpdate(BaseModel):
     start_time: dt.time | None = None
     end_time: dt.time | None = None
     capacity: Capacity | None = None
+    client_id: int | None = None
 
 
 class SessionRead(BaseModel):
@@ -86,6 +104,10 @@ class SessionRead(BaseModel):
     starts_at: dt.datetime = Field(description="With the studio's UTC offset.")
     ends_at: dt.datetime = Field(description="With the studio's UTC offset.")
     capacity: int
+    client: SessionClientRead | None = Field(
+        default=None,
+        description="Set for a personal training; only that client sees it (sfv-19).",
+    )
     booked: int = Field(description="Number of active reservations.")
     free: int = Field(description="Free spots; 0 for a cancelled class.")
     cancelled: bool
@@ -106,6 +128,24 @@ class ReservationRead(BaseModel):
     cancelled_at: dt.datetime | None
     cancellable: bool = Field(
         description="Whether the client can still cancel it (active, >= 12 h before the class)."
+    )
+
+
+class ReservationCancel(BaseModel):
+    """Options for cancelling a reservation (US-02-03)."""
+
+    refund_exception: bool = Field(
+        default=False,
+        description=(
+            "Admin only: return the entry although the class starts in less than "
+            "12 h (PO decision sfv-15). Ignored for clients."
+        ),
+    )
+
+
+class CancelledReservationRead(ReservationRead):
+    entry_returned: bool = Field(
+        description="Whether the entry went back to the client's pass."
     )
 
 

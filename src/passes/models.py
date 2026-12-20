@@ -1,5 +1,6 @@
 import enum
 from datetime import date, datetime
+from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -33,6 +34,29 @@ class PassAssign(BaseModel):
         default=None,
         description="Last valid day. Defaults to start_date + the type's duration - 1.",
     )
+
+
+class PassTopUpCreate(BaseModel):
+    """Admin's request to add extra entries to a used-up pass (US-01-08)."""
+
+    entries: int = Field(ge=1, le=100)
+
+
+class PassTopUpRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    client_pass_id: int
+    entries: int
+    price_per_entry: Decimal | None
+    total_price: Decimal | None = Field(description="entries * price_per_entry")
+    created_at: datetime
+
+
+class ExtraEntryPrice(BaseModel):
+    """Price of one extra entry (US-01-08); null when the studio has not set it."""
+
+    price: Decimal | None
 
 
 class ClientPassRead(BaseModel):

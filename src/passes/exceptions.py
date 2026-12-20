@@ -26,12 +26,25 @@ class PassTypeNotFound(PassException):
 
 
 class ActivePassExists(PassException):
-    """US-01-04 #3, BR-01-03."""
+    """US-01-04 #3, BR-01-03: one pass per billing period (PO decision sfv-10)."""
 
     status_code: int = status.HTTP_409_CONFLICT
 
-    def __init__(self, message: str = "Klient ma już aktywny karnet"):
+    def __init__(self, message: str = "Klient ma już karnet w tym okresie"):
         super().__init__(message)
+
+
+class ClientPassNotFound(PassException):
+    status_code: int = status.HTTP_404_NOT_FOUND
+
+    def __init__(self, message: str = "Nie znaleziono karnetu"):
+        super().__init__(message)
+
+
+class TopUpRefused(PassException):
+    """US-01-08: extra entries only for a used-up, still valid quantity pass."""
+
+    status_code: int = status.HTTP_409_CONFLICT
 
 
 class InvalidValidityPeriod(PassException):

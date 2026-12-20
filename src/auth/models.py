@@ -96,6 +96,28 @@ class UserRead(BaseModel):
     created_at: datetime
 
 
+ResetCode = Annotated[str, StringConstraints(strip_whitespace=True, max_length=32)]
+
+
+class PasswordResetRequest(BaseModel):
+    """Step 1 of password recovery (US-01-09): where to send the code."""
+
+    email: Email
+
+
+class PasswordResetVerify(BaseModel):
+    """Step 2: the code from the e-mail, checked before the new password is asked."""
+
+    email: Email
+    code: ResetCode
+
+
+class PasswordResetConfirm(PasswordResetVerify):
+    """Step 3: the new password, sent with the same code."""
+
+    password: Password
+
+
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"

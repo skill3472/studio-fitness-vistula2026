@@ -60,6 +60,11 @@ class ClassSession(Base):
         ForeignKey("users.id"), index=True, nullable=False
     )
     room_id: Mapped[int] = mapped_column(ForeignKey("rooms.id"), nullable=False)
+    # Set for a personal training (PO decision sfv-19): only this client sees the
+    # class in the schedule and can book it. NULL: a class open to everyone.
+    client_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), index=True, nullable=True
+    )
     starts_at: Mapped[datetime] = mapped_column(index=True, nullable=False)
     ends_at: Mapped[datetime] = mapped_column(nullable=False)
     capacity: Mapped[int] = mapped_column(nullable=False)
@@ -74,8 +79,13 @@ class ClassSession(Base):
     )
 
     class_type: Mapped[ClassType] = relationship(lazy="joined")
-    trainer: Mapped[User] = relationship(lazy="joined")
+    trainer: Mapped[User] = relationship(lazy="joined", foreign_keys=[trainer_id])
+    client: Mapped[User | None] = relationship(lazy="joined", foreign_keys=[client_id])
     room: Mapped[Room] = relationship(lazy="joined")
+
+    @property
+    def is_personal(self) -> bool:
+        return self.client_id is not None
 
     @property
     def is_cancelled(self) -> bool:

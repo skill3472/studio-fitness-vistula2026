@@ -2,12 +2,13 @@ from datetime import UTC, datetime, time, timedelta
 from typing import cast
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import CursorResult, Select, select, update
+from sqlalchemy import CursorResult, Select, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from auth.models import User as UserSchema
 from auth.schema import Role, User
+from common.mail import Mail
 from config import settings
 from passes.service import PassService
 from schedule.exceptions import (
@@ -17,11 +18,14 @@ from schedule.exceptions import (
     CapacityBelowBooked,
     ClassAlreadyStarted,
     ClassTypeNotFound,
+    ClientChangeWithBookings,
+    ClientNotFound,
     DeleteWithReservations,
     EndBeforeStart,
     Forbidden,
     NoFreeSpots,
     OverlappingBooking,
+    PersonalSessionCapacity,
     ReservationNotActive,
     ReservationNotFound,
     RoomBusy,
@@ -40,6 +44,7 @@ from schedule.models import (
     ReservationRead,
     ReservationState,
     RoomRead,
+    SessionClientRead,
     SessionCreate,
     SessionRead,
     SessionUpdate,
@@ -69,6 +74,20 @@ CANCEL_LIMIT = timedelta(hours=12)  # BR-07
 LATE_BOOKING_WARNING = (
     "Do zajęć zostało mniej niż 12 h, więc tej rezerwacji nie da się już anulować"
 )
+MONTHS = [
+    "stycznia",
+    "lutego",
+    "marca",
+    "kwietnia",
+    "maja",
+    "czerwca",
+    "lipca",
+    "sierpnia",
+    "września",
+    "października",
+    "listopada",
+    "grudnia",
+]
 
 
 def now() -> datetime:
@@ -118,6 +137,9 @@ def session_read(
         starts_at=localize(session.starts_at),
         ends_at=localize(session.ends_at),
         capacity=session.capacity,
+        client=(
+            SessionClientRead.model_validate(session.client) if session.client else None
+        ),
         booked=session.booked,
         free=0 if session.is_cancelled else session.capacity - session.booked,
         cancelled=session.is_cancelled,
@@ -144,6 +166,46 @@ def reservation_read(
 
 def _rowcount(result) -> int:
     return cast(CursorResult, result).rowcount
+
+
+def can_see(session: ClassSession, user: UserSchema | None) -> bool:
+    """
+    PO decision sfv-19: a personal training is seen only by its client, its
+    trainer and admins. Other classes are seen by everyone.
+    """
+    if not session.is_personal:
+        return True
+    if user is None:
+        return False
+    return user.is_admin or user.id in (session.client_id, session.trainer_id)
+
+
+def class_cancelled_mail(session: ClassSession, user: User, booked: bool) -> Mail:
+    """The e-mail sent to a client when a class is cancelled (sfv-16)."""
+    start = session.starts_at
+    when = f"{start.day} {MONTHS[start.month - 1]} o {start:%H:%M}"
+    name = session.class_type.name
+    trainer = f"{session.trainer.first_name} {session.trainer.last_name}"
+    if booked:
+        reservation = (
+            "Twoja rezerwacja ma teraz status „Odwołana”. Jeśli zajęcia zużyły "
+            "wejście z karnetu, wejście już do niego wróciło."
+        )
+    else:
+        reservation = (
+            "Nie byłeś(-aś) jeszcze zapisany(-a), więc nic więcej się nie zmienia."
+        )
+    body = (
+        f"Dzień dobry {user.first_name},\n\n"
+        f"zajęcia {name} zaplanowane na {when} (trener: {trainer}, "
+        f"{session.room.name}) zostały odwołane.\n\n"
+        f"{reservation}\n\n"
+        "Przepraszamy za utrudnienia.\n"
+        "Studio Fitness Vistula"
+    )
+    return Mail(
+        to=user.username, subject=f"Zajęcia odwołane: {name}, {when}", body=body
+    )
 
 
 class ScheduleService:
@@ -208,6 +270,7 @@ class ScheduleService:
             query = query.where(ClassSession.class_type_id == class_type_id)
         if trainer_id is not None:
             query = query.where(ClassSession.trainer_id == trainer_id)
+        query = self._visible(query, user)
         sessions = list(
             self.db.execute(
                 query.order_by(ClassSession.starts_at, ClassSession.id)
@@ -225,10 +288,40 @@ class ScheduleService:
             raise SessionNotFound()
         return session
 
+    @staticmethod
+    def _visible(query: Select, user: UserSchema | None) -> Select:
+        """Leaves out personal trainings the user may not see (see `can_see`)."""
+        if user is not None and user.is_admin:
+            return query
+        if user is None:
+            return query.where(ClassSession.client_id.is_(None))
+        return query.where(
+            or_(
+                ClassSession.client_id.is_(None),
+                ClassSession.client_id == user.id,
+                ClassSession.trainer_id == user.id,
+            )
+        )
+
+    def get_visible_session(
+        self, session_id: int, user: UserSchema | None
+    ) -> ClassSession:
+        """
+        A class the user may see. Someone else's personal training is reported as
+        not found, so its existence is not revealed (sfv-19).
+
+        Raises:
+            SessionNotFound: The class does not exist or the user may not see it
+        """
+        session = self.get_session(session_id)
+        if not can_see(session, user):
+            raise SessionNotFound()
+        return session
+
     def get_session_read(
         self, session_id: int, user: UserSchema | None = None
     ) -> SessionRead:
-        session = self.get_session(session_id)
+        session = self.get_visible_session(session_id, user)
         if user is None:
             return session_read(session)
         return session_read(
@@ -258,6 +351,8 @@ class ScheduleService:
             ClassTypeNotFound: The class type does not exist
             TrainerNotFound: The user does not exist or is not a trainer
             RoomNotFound: The room does not exist
+            ClientNotFound: The client of a personal training does not exist (sfv-19)
+            PersonalSessionCapacity: A personal training with capacity other than 1
             SessionInPast: The class would start in the past (US-02-05 #3)
             EndBeforeStart: The end is not after the start (US-02-05 #5)
             TrainerBusy: The trainer has another class at that time (US-02-05 #6)
@@ -266,6 +361,7 @@ class ScheduleService:
         starts_at = datetime.combine(data.date, data.start_time)
         ends_at = datetime.combine(data.date, data.end_time)
         self._check_references(data.class_type_id, data.trainer_id, data.room_id)
+        self._check_personal(data.client_id, data.capacity)
         self._check_period(starts_at, ends_at)
         self._check_conflicts(data.trainer_id, data.room_id, starts_at, ends_at)
 
@@ -273,6 +369,7 @@ class ScheduleService:
             class_type_id=data.class_type_id,
             trainer_id=data.trainer_id,
             room_id=data.room_id,
+            client_id=data.client_id,
             starts_at=starts_at,
             ends_at=ends_at,
             capacity=data.capacity,
@@ -293,7 +390,10 @@ class ScheduleService:
             ClassTypeNotFound: The new class type does not exist
             TrainerNotFound: The new trainer does not exist
             RoomNotFound: The new room does not exist
+            ClientNotFound: The new client of a personal training does not exist
+            PersonalSessionCapacity: A personal training with capacity other than 1
             TimeChangeWithBookings: The date or time changes and someone is booked (BR-10)
+            ClientChangeWithBookings: The client changes and someone is booked
             SessionInPast: The new time is in the past
             EndBeforeStart: The new end is not after the new start
             CapacityBelowBooked: The new capacity is below the number booked (BR-09)
@@ -309,6 +409,13 @@ class ScheduleService:
         trainer_id = changes.get("trainer_id", session.trainer_id)
         room_id = changes.get("room_id", session.room_id)
         capacity = changes.get("capacity", session.capacity)
+        # An explicit null clears the client, so look at the fields that were sent.
+        client_id = (
+            data.client_id
+            if "client_id" in data.model_fields_set
+            else session.client_id
+        )
+        client_changed = client_id != session.client_id
         day = changes.get("date", session.starts_at.date())
         starts_at = datetime.combine(
             day, changes.get("start_time", session.starts_at.time())
@@ -317,10 +424,13 @@ class ScheduleService:
         time_changed = (starts_at, ends_at) != (session.starts_at, session.ends_at)
 
         self._check_references(class_type_id, trainer_id, room_id)
+        self._check_personal(client_id, capacity)
         if time_changed:
             if session.booked > 0:
                 raise TimeChangeWithBookings()
             self._check_period(starts_at, ends_at)
+        if client_changed and session.booked > 0:
+            raise ClientChangeWithBookings()
         if capacity < session.booked:
             raise CapacityBelowBooked()
         self._check_conflicts(trainer_id, room_id, starts_at, ends_at, session.id)
@@ -329,7 +439,7 @@ class ScheduleService:
         query = update(ClassSession).where(
             ClassSession.id == session.id, ClassSession.cancelled_at.is_(None)
         )
-        if time_changed:
+        if time_changed or client_changed:
             query = query.where(ClassSession.booked == 0)
         query = query.where(ClassSession.booked <= capacity)
         result = self.db.execute(
@@ -337,6 +447,7 @@ class ScheduleService:
                 class_type_id=class_type_id,
                 trainer_id=trainer_id,
                 room_id=room_id,
+                client_id=client_id,
                 starts_at=starts_at,
                 ends_at=ends_at,
                 capacity=capacity,
@@ -349,6 +460,8 @@ class ScheduleService:
                 raise SessionNotEditable()
             if time_changed and session.booked > 0:
                 raise TimeChangeWithBookings()
+            if client_changed and session.booked > 0:
+                raise ClientChangeWithBookings()
             raise CapacityBelowBooked()
         self.db.commit()
         self.db.refresh(session)
@@ -383,6 +496,16 @@ class ScheduleService:
             raise TrainerNotFound()
         if self.db.get(Room, room_id) is None:
             raise RoomNotFound()
+
+    def _check_personal(self, client_id: int | None, capacity: int) -> None:
+        """A personal training is for one existing client (sfv-19)."""
+        if client_id is None:
+            return
+        client = self.db.get(User, client_id)
+        if client is None or client.role != Role.CLIENT:
+            raise ClientNotFound()
+        if capacity != 1:
+            raise PersonalSessionCapacity()
 
     @staticmethod
     def _check_period(starts_at: datetime, ends_at: datetime) -> None:
@@ -473,6 +596,32 @@ class ScheduleService:
         self.db.refresh(session)
         return session
 
+    def class_cancelled_mails(self, session: ClassSession) -> list[Mail]:
+        """
+        E-mails about a cancelled class (PO decision sfv-16): to every client
+        whose reservation became "Odwołana", and to the client of a personal
+        training even if they had not booked it yet.
+        """
+        booked = list(
+            self.db.execute(
+                select(User)
+                .join(Reservation, Reservation.user_id == User.id)
+                .where(
+                    Reservation.class_session_id == session.id,
+                    Reservation.status == ReservationStatus.CLASS_CANCELLED,
+                )
+                .order_by(User.id)
+            )
+            .scalars()
+            .unique()
+        )
+        mails = [class_cancelled_mail(session, user, booked=True) for user in booked]
+        if session.client is not None and session.client_id not in {
+            u.id for u in booked
+        }:
+            mails.append(class_cancelled_mail(session, session.client, booked=False))
+        return mails
+
     # --- Booking (US-02-02) ----------------------------------------------------
 
     def book(self, user: UserSchema, session_id: int) -> tuple[Reservation, str | None]:
@@ -486,6 +635,7 @@ class ScheduleService:
         Raises:
             Forbidden: The user is not a client
             SessionNotFound: The class does not exist
+            SessionNotFound: It is someone else's personal training (sfv-19)
             SessionCancelled: The class was cancelled (#11)
             BookingClosed: The class has started or ended (#10)
             AlreadyBooked: The client already booked this class (#8)
@@ -497,7 +647,7 @@ class ScheduleService:
         """
         if user.role != Role.CLIENT:
             raise Forbidden()
-        session = self.get_session(session_id)
+        session = self.get_visible_session(session_id, user)
         current = now()
         if session.is_cancelled:
             raise SessionCancelled()
@@ -564,11 +714,23 @@ class ScheduleService:
 
     # --- Cancelling a reservation (US-02-03) -----------------------------------
 
-    def cancel_reservation(self, user: UserSchema, reservation_id: int) -> Reservation:
+    def cancel_reservation(
+        self, user: UserSchema, reservation_id: int, refund_exception: bool = False
+    ) -> tuple[Reservation, bool]:
         """
-        Cancels a reservation: the spot and the entry are returned. A client may
-        cancel their own up to 12 h before the class; an admin anyone's until it
-        starts (Z5).
+        Cancels a reservation and frees the spot. A client may cancel their own
+        up to 12 h before the class, and the entry comes back. An admin may cancel
+        anyone's until the class starts (Z5); below 12 h the entry comes back only
+        when the admin marks an exception (PO decision sfv-15).
+
+        Args:
+            user (UserSchema): Who cancels: the client or an admin
+            reservation_id (int): The reservation to cancel
+            refund_exception (bool): Admin only: return the entry also below 12 h
+
+        Returns:
+            tuple[Reservation, bool]: The reservation, and whether the entry was
+                returned to the pass
 
         Raises:
             ReservationNotFound: The reservation does not exist
@@ -588,8 +750,10 @@ class ScheduleService:
         session = reservation.class_session
         if session.starts_at <= current:
             raise ClassAlreadyStarted()
-        if not user.is_admin and not client_can_cancel(reservation, current):
+        in_time = client_can_cancel(reservation, current)
+        if not user.is_admin and not in_time:
             raise TooLateToCancel()
+        refund = in_time or (user.is_admin and refund_exception)
 
         try:
             result = self.db.execute(
@@ -613,14 +777,15 @@ class ScheduleService:
                 .values(booked=ClassSession.booked - 1)
                 .execution_options(synchronize_session=False)
             )
-            PassService(self.db).refund_entry(reservation.id)
+            if refund:
+                PassService(self.db).refund_entry(reservation.id)
             self.db.commit()
         except BaseException:
             self.db.rollback()
             raise
         self.db.refresh(reservation)
         self.db.refresh(session)
-        return reservation
+        return reservation, refund
 
     # --- My reservations (US-02-04) --------------------------------------------
 

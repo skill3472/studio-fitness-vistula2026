@@ -22,6 +22,8 @@ jobs:
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
           TIMEZONE: ${{ vars.TIMEZONE }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
         run: |
           install -d -m 700 ~/.ssh
           echo "$SSH_KEY" > ~/.ssh/id_ed25519
@@ -35,6 +37,9 @@ jobs:
             printf 'ADMIN_EMAIL=%s\n' "$ADMIN_EMAIL"
             printf 'ADMIN_PASSWORD=%s\n' "$ADMIN_PASSWORD"
             printf 'TIMEZONE=%s\n' "$TIMEZONE"
+            # Optional: without them e-mails only go to the app's log.
+            if [ -n "$RESEND_API_KEY" ]; then printf 'RESEND_API_KEY=%s\n' "$RESEND_API_KEY"; fi
+            if [ -n "$MAIL_FROM" ]; then printf 'MAIL_FROM=%s\n' "$MAIL_FROM"; fi
           } > .env
           scp .env "$VPS_USER@$VPS_HOST:app/.env"
 

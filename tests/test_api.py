@@ -134,7 +134,7 @@ def test_assign_time_pass(api: TestClient, client, types, admin_headers):
 @pytest.mark.parametrize(
     ("case", "status", "detail"),
     [
-        ("active_exists", 409, "Klient ma już aktywny karnet"),
+        ("active_exists", 409, "Klient ma już karnet w tym okresie"),
         ("bad_period", 422, "Niepoprawny okres ważności"),
         ("already_expired", 422, "Niepoprawny okres ważności"),
         ("unknown_client", 404, "Nie znaleziono klienta"),
@@ -227,3 +227,76 @@ def test_check_without_pass(api: TestClient, client_headers):
         "reason": "Nie masz aktywnego karnetu",
         "pass": None,
     }
+
+
+# --- PO decisions sfv-7, sfv-10, US-01-08 ---------------------------------------
+
+
+def test_assign_in_advance_and_list_my_passes(
+    api: TestClient, client, admin_headers, client_headers, types
+):
+    url = f"/api/clients/{client.id}/passes"
+    api.post(url, headers=admin_headers, json=assign_body(types["8 wejść"].id))
+    response = api.post(
+        url,
+        headers=admin_headers,
+        json=assign_body(types["8 wejść"].id, start_date="2027-01-05"),
+    )
+    mine = api.get("/api/passes/me/all", headers=client_headers).json()
+
+    assert response.status_code == 201
+    assert [p["status"] for p in mine] == ["upcoming", "active"]
+
+
+def test_extra_entry_price_is_public(api: TestClient, monkeypatch):
+    from decimal import Decimal
+
+    from config import settings
+
+    assert api.get("/api/passes/extra-entry-price").json() == {"price": None}
+    monkeypatch.setattr(settings, "EXTRA_ENTRY_PRICE", Decimal("25.00"))
+    assert api.get("/api/passes/extra-entry-price").json() == {"price": "25.00"}
+
+
+def test_top_up_over_http(api: TestClient, client, admin_headers, assign, use_up):
+    cp = assign("4 wejścia")
+    url = f"/api/clients/{client.id}/passes/{cp.id}/top-ups"
+
+    refused = api.post(url, headers=admin_headers, json={"entries": 2})
+    use_up(4)
+    added = api.post(url, headers=admin_headers, json={"entries": 2})
+    history = api.get(url, headers=admin_headers).json()
+    [view] = api.get(f"/api/clients/{client.id}/passes", headers=admin_headers).json()
+
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == "Karnet ma jeszcze wolne wejścia"
+    assert added.status_code == 201
+    assert [t["entries"] for t in history] == [2]
+    assert (view["entries_left"], view["entries_total"]) == (2, 6)
+
+
+@pytest.mark.parametrize("entries", [0, 101])
+def test_top_up_entries_validated(
+    api: TestClient, client, admin_headers, assign, entries
+):
+    cp = assign("4 wejścia")
+
+    response = api.post(
+        f"/api/clients/{client.id}/passes/{cp.id}/top-ups",
+        headers=admin_headers,
+        json={"entries": entries},
+    )
+
+    assert response.status_code == 422
+
+
+def test_top_up_admin_only(api: TestClient, client, client_headers, assign):
+    cp = assign("4 wejścia")
+
+    response = api.post(
+        f"/api/clients/{client.id}/passes/{cp.id}/top-ups",
+        headers=client_headers,
+        json={"entries": 1},
+    )
+
+    assert response.status_code == 403

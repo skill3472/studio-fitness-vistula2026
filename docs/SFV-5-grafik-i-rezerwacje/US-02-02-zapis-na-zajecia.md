@@ -18,6 +18,7 @@ Jako klient chcę zapisać się na wybrane zajęcia, aby mieć zagwarantowane mi
 | 6 | Karnet ilościowy z 0 wejść | odmowa: „Brak wolnych wejść na karnecie” |
 | 7 | Brak wolnych miejsc | odmowa: „Brak wolnych miejsc” |
 | 8 | Klient ma już rezerwację na ten termin | odmowa: „Masz już rezerwację na te zajęcia” |
+| 8a | Trening personalny innego klienta (sfv-19) | odmowa: „Nie znaleziono zajęć” |
 | 9 | Klient wcześniej anulował ten termin | zapis dozwolony, jeśli są miejsca |
 | 10 | Zajęcia już się zaczęły lub minęły | odmowa: „Zapisy na te zajęcia są zamknięte” |
 | 11 | Zajęcia odwołane | odmowa: „Zajęcia zostały odwołane” |

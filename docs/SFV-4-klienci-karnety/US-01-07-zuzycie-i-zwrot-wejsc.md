@@ -16,9 +16,11 @@ Jako system chcę odejmować wejście po zapisie i oddawać je po dozwolonym anu
 | 2 | Udany zapis klienta z karnetem czasowym | rezerwacja aktywna, brak odejmowania wejść |
 | 3 | Zapis się nie udał, np. brak miejsca | liczba wejść się nie zmienia |
 | 4 | Klient anuluje rezerwację co najmniej 12 h przed zajęciami | rezerwacja anulowana, zużyte wejście wraca |
-| 5 | Admin anuluje rezerwację przed zajęciami | zużyte wejście wraca także poniżej 12 h |
+| 5 | Admin anuluje rezerwację co najmniej 12 h przed zajęciami | zużyte wejście wraca |
+| 5a | Admin anuluje rezerwację mniej niż 12 h przed zajęciami (sfv-15) | wejście **nie wraca**, chyba że admin zaznaczy wyjątek |
 | 6 | Admin odwołuje całe zajęcia przed rozpoczęciem | wejścia wracają wszystkim z aktywnymi rezerwacjami ilościowymi |
 | 7 | Ta sama rezerwacja została już rozliczona | ponowne żądanie nie odejmuje ani nie zwraca wejścia drugi raz |
+| 8 | Karnet na grudzień jest wykorzystany, a klient ma już karnet na styczeń (sfv-7) | zapis na zajęcia w grudniu: „Brak wolnych wejść na karnecie”; na zajęcia w styczniu: wejście ze styczniowego karnetu |
 
 ## Powiązane
 

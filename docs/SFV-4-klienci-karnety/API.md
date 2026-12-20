@@ -6,24 +6,40 @@ Pełny, aktualny opis: `http://127.0.0.1:8000/docs` (Swagger) po uruchomieniu ba
 
 | Sekcja | Dla kogo |
 | --- | --- |
-| [Do decyzji PO](#do-decyzji-po) | Product Owner: dwa otwarte pytania o regułę jednego aktywnego karnetu |
+| [Decyzje PO](#decyzje-po) | Product Owner: decyzje z 17.12.2026 i to, co jeszcze trzeba ustalić |
 | [Endpointy](#endpointy) | wszyscy: lista endpointów SFV-4 |
 | [Zmiany wymagane we frontendzie](#zmiany-wymagane-we-frontendzie) | programista frontendu |
 | [Dla programistów SFV-5](#dla-programistów-sfv-5-backend-rezerwacji) | programista backendu rezerwacji: jak korzystać z karnetów; to nie są decyzje dla PO |
 | [Konfiguracja](#konfiguracja), [Testy](#testy) | backend, DevOps, testerzy |
 
-## Do decyzji PO
+## Decyzje PO
 
-Historyjki nie rozstrzygają dwóch przypadków reguły BR-01-03 („klient ma najwyżej jeden aktywny karnet naraz”). Backend działa teraz tak, jak opisano w kolumnie „Teraz”. Każdą z tych decyzji łatwo zmienić.
+Decyzje z 17.12.2026 (Aleksander Surganow). Numery to numery pytań z listy dla PO.
 
-| # | Pytanie | Teraz | Druga możliwość |
-| --- | --- | --- | --- |
-| 1 | Czy wykorzystany karnet ilościowy (0 wejść, data jeszcze ważna) blokuje przypisanie nowego? | **Nie blokuje.** Recepcja od razu przypisuje następny karnet. | Blokuje do końca ważności starego karnetu: recepcja widzi „Klient ma już aktywny karnet”, a klient czeka na wygaśnięcie. |
-| 2 | Czy można przypisać karnet z wyprzedzeniem (np. styczniowy, gdy grudniowy jest jeszcze ważny)? | **Nie można.** Recepcja widzi „Klient ma już aktywny karnet” i przypisuje nowy dopiero po wygaśnięciu lub wykorzystaniu starego. | Można, jeśli okresy ważności się nie nakładają. |
+| Nr | Decyzja | Co to zmienia w backendzie |
+| --- | --- | --- |
+| sfv-6 | Wykorzystany karnet ilościowy nie blokuje przypisania następnego. | bez zmian |
+| sfv-7 | Gdy w karnecie skończą się wejścia, klient może dokupić wejścia za określoną kwotę. Karnetu na kolejny okres (np. styczniowego) nie można wykorzystać wcześniej (w grudniu). | nowe: dokupienie wejść (US-01-08), karnet z wyprzedzeniem |
+| sfv-8 | Płatności i zakup online są poza wersją 1. Karnety przypisuje tylko recepcja. | bez zmian (Z2 potwierdzone) |
+| sfv-9 | W wersji 1 nie ma panelu do zarządzania ofertą. Rodzaje karnetów są wpisane na starcie. Panel do karnetów, rodzajów zajęć i trenerów będzie w wersji 2. | bez zmian |
+| sfv-10 | Jeden karnet w jednym okresie rozliczeniowym. Dokupienie pojedynczej lekcji może wejść w wersji 2. | reguła BR-01-03 sprawdza teraz nakładanie się okresów |
+| sfv-21 | Konta trenerów w wersji 1 przez konfigurację przy starcie, rejestracja trenera w panelu później. | bez zmian |
+| sfv-23 | Odzyskiwanie hasła kodem wysłanym na e-mail. | nowe: US-01-09 |
 
-Dlaczego to niejasne w historyjkach: US-01-06 #5 traktuje karnet z 0 wejść jako wciąż aktywny (komunikat „Brak wolnych wejść”, a nie „Nie masz aktywnego karnetu”). Przy dosłownym czytaniu US-01-04 #3 taki karnet blokowałby więc przypisanie nowego. Wybrałem wygodniejszą dla recepcji wersję, ale to decyzja biznesowa.
+Decyzje dotyczące grafiku i rezerwacji (sfv-1 do sfv-5, sfv-11 do sfv-20) są w [API SFV-5](../SFV-5-grafik-i-rezerwacje/API.md#decyzje-po).
 
-Po decyzji: wpisać ją w „Założeniach” SFV-4 (README) i dać znać backendowi.
+### Karnet z wyprzedzeniem (sfv-7, sfv-10)
+
+Recepcja może przypisać karnet na kolejny okres, gdy obecny jest jeszcze ważny, jeśli okresy się nie nakładają. Odmowa 409 „Klient ma już karnet w tym okresie” pojawia się tylko wtedy, gdy nowy okres ma choć jeden wspólny dzień z innym karnetem, który nie wygasł i ma wolne wejścia. Karnet wykorzystany (0 wejść) nie blokuje (sfv-6).
+
+Przy zapisie liczy się karnet ważny **w dniu zajęć**, więc karnet styczniowy nie obejmuje zajęć grudniowych. Gdy w grudniu skończą się wejścia, klient dostaje przy zapisie „Brak wolnych wejść na karnecie” i może dokupić wejścia (US-01-08).
+
+„Mój karnet” (`GET /api/passes/me`) pokazuje karnet ważny dzisiaj, także wykorzystany. Gdy takiego nie ma, pokazuje najbliższy nadchodzący, a gdy i tego nie ma, ostatni wygasły. Wszystkie karnety klienta, także te z wyprzedzeniem, zwraca `GET /api/passes/me/all`.
+
+### Do ustalenia
+
+- **Cena dokupionego wejścia (sfv-7):** decyzja mówi o „określonej kwocie”, ale jej nie podaje. Teraz cenę ustawia się w `.env` (`EXTRA_ENTRY_PRICE`, jedna cena dla wszystkich karnetów). Bez tej zmiennej wejścia da się dokupić, ale cena nigdzie się nie pokazuje. Potrzebna kwota od PO i odpowiedź, czy zależy od rodzaju karnetu.
+- **Kiedy można dokupić:** zgodnie z decyzją dopiero wtedy, gdy wejścia się skończą (0 wejść). Przy np. 1 wolnym wejściu recepcja dostaje 409 „Karnet ma jeszcze wolne wejścia”.
 
 ## Endpointy
 
@@ -33,20 +49,53 @@ Po decyzji: wpisać ją w „Założeniach” SFV-4 (README) i dać znać backen
 | `POST /api/auth/login` | gość | – | formularz `username`, `password` → token |
 | `GET /api/auth/me` | zalogowany | US-01-02 | własne dane |
 | `GET /api/auth/{id}` | zalogowany | US-01-02 | własne dane; cudze tylko admin (inaczej 403) |
+| `POST /api/auth/password-reset` | gość | US-01-09 | `{email}` → 202, wysyła kod na e-mail |
+| `POST /api/auth/password-reset/verify` | gość | US-01-09 | `{email, code}` → 204 albo 400 |
+| `POST /api/auth/password-reset/confirm` | gość | US-01-09 | `{email, code, password}` → 204 |
 | `GET /api/passes/types` | każdy | US-01-03 | dostępne rodzaje karnetów |
+| `GET /api/passes/extra-entry-price` | każdy | US-01-08 | `{price}`: cena jednego dokupionego wejścia albo `null` |
 | `GET /api/passes/me` | zalogowany | US-01-05 | mój karnet albo `null` („Nie masz aktywnego karnetu”) |
+| `GET /api/passes/me/all` | zalogowany | US-01-05 | wszystkie moje karnety, od najnowszego |
 | `GET /api/passes/me/check?on=YYYY-MM-DD` | zalogowany | US-01-06 | `{allowed, reason, pass}` |
 | `GET /api/clients` | admin | – | lista klientów |
 | `GET /api/clients/{id}` | admin | – | dane klienta |
 | `GET /api/clients/{id}/passes` | admin | – | historia karnetów klienta |
 | `POST /api/clients/{id}/passes` | admin | US-01-04 | `{pass_type_id, start_date, end_date?}` → 201 |
+| `POST /api/clients/{id}/passes/{pass_id}/top-ups` | admin | US-01-08 | `{entries}` (1–100) → 201, dokupienie wejść |
+| `GET /api/clients/{id}/passes/{pass_id}/top-ups` | admin | US-01-08 | historia dokupionych wejść |
 
 `end_date` można pominąć, wtedy wynosi `start_date + duration_days - 1`. Karnetu, który już wygasł (`end_date` przed dzisiejszą datą), nie da się przypisać.
 
 Pole `status` karnetu: `active`, `upcoming` (zaczyna się w przyszłości), `exhausted` (0 wejść), `expired` („Wygasły”).
 Dla karnetu ilościowego „5 z 8” to `entries_left` z `entries_total`; dla czasowego `unlimited: true`.
 
-Błędy domenowe zwracają `{"detail": "<komunikat z historyjki>"}`, np. 409 „Klient ma już aktywny karnet”.
+Błędy domenowe zwracają `{"detail": "<komunikat z historyjki>"}`, np. 409 „Klient ma już karnet w tym okresie”.
+
+### Dokupienie wejść (US-01-08)
+
+`POST /api/clients/{id}/passes/{pass_id}/top-ups` z `{"entries": 3}` dodaje wejścia do wykorzystanego karnetu ilościowego: `entries_left` = 3, a `entries_total` rośnie o 3 (np. „3 z 11”). Odpowiedź:
+
+```json
+{"id": 1, "client_pass_id": 7, "entries": 3, "price_per_entry": "25.00",
+ "total_price": "75.00", "created_at": "..."}
+```
+
+`price_per_entry` to `EXTRA_ENTRY_PRICE` z chwili dokupienia (`null`, gdy nie ustawiono). Płatność przyjmuje recepcja, system tylko ją zapisuje.
+
+| Status | `detail` |
+| --- | --- |
+| 409 | „Karnet ma jeszcze wolne wejścia”, „Karnet czasowy nie ma limitu wejść”, „Karnet wygasł”, „Klient ma już karnet w tym okresie” (recepcja przypisała już nowy karnet na te dni) |
+| 404 | „Nie znaleziono klienta”, „Nie znaleziono karnetu” |
+
+### Odzyskiwanie hasła (US-01-09)
+
+1. `POST /api/auth/password-reset` z `{"email": "..."}`. Zawsze 202, także dla nieistniejącego konta, żeby formularz nie zdradzał, kto ma konto. Na e-mail idzie 6-cyfrowy kod, ważny 15 minut (`PASSWORD_RESET_CODE_MINUTES`). Ponowne żądanie w ciągu minuty nie wysyła drugiego e-maila. Nowy kod unieważnia poprzedni.
+2. `POST /api/auth/password-reset/verify` z `{"email", "code"}`: 204, gdy kod jest dobry. Wtedy frontend pokazuje pola nowego hasła.
+3. `POST /api/auth/password-reset/confirm` z `{"email", "code", "password"}`: 204, hasło zmienione, kod przestaje działać.
+
+Zły, wygasły albo zużyty kod daje 400 „Niepoprawny lub wygasły kod”. Po 5 błędnych próbach (`PASSWORD_RESET_MAX_ATTEMPTS`) kod przestaje działać i trzeba poprosić o nowy. Nowe hasło przechodzi tę samą walidację co przy rejestracji (422 z `loc: ["body", "password"]`).
+
+Wydane wcześniej tokeny logowania działają dalej do wygaśnięcia: backend nie przechowuje sesji, więc nie może ich unieważnić.
 
 ## Zmiany wymagane we frontendzie
 
@@ -118,7 +167,7 @@ Błędy do pokazania (komunikat jest w `detail`, można wyświetlić go bez zmia
 
 | Status | `detail` |
 | --- | --- |
-| 409 | „Klient ma już aktywny karnet” |
+| 409 | „Klient ma już karnet w tym okresie” |
 | 422 | „Niepoprawny okres ważności” (koniec przed początkiem albo karnet już wygasł) |
 | 404 | „Nie znaleziono klienta” albo „Nie znaleziono rodzaju karnetu” |
 | 403 | „Brak uprawnień” |
@@ -143,7 +192,7 @@ Rezerwacje korzystają z `PassService` (`src/passes/service.py`) w tej samej ses
 | --- | --- |
 | `check_pass(user_id, class_date)` | przed zapisem; rzuca `NoActivePass`, `PassDoesNotCoverDate` lub `NoEntriesLeft` |
 | `consume_entry(user_id, class_date, reservation_id)` | przy udanym zapisie |
-| `refund_entry(reservation_id)` | po dozwolonym anulowaniu (zasadę 12 h sprawdza SFV-5) |
+| `refund_entry(reservation_id)` | po anulowaniu, które zwraca wejście: klient co najmniej 12 h przed zajęciami, admin co najmniej 12 h przed nimi albo z wyjątkiem (sfv-15). Zasady sprawdza SFV-5 |
 | `refund_entries([reservation_id, ...])` | przy odwołaniu zajęć |
 
 - `consume_entry` i `refund_entry` **nie robią commit**. Reszta zapisu w SFV-5 robi jeden `commit()` na końcu. Jeśli zapis się nie uda, `rollback()` cofa też zużycie wejścia.
@@ -157,10 +206,13 @@ Zmienne w `.env`:
 
 - `ADMIN_EMAIL`, `ADMIN_PASSWORD`: konto admina (recepcji) tworzone przy starcie.
 - `TIMEZONE`: strefa czasu dla „dzisiaj” przy ważności karnetu (domyślnie `Europe/Warsaw`).
+- `EXTRA_ENTRY_PRICE`: cena jednego dokupionego wejścia w zł, np. `25.00` (US-01-08). Bez niej cena się nie pokazuje.
+- `RESEND_API_KEY`, `MAIL_FROM`: wysyłka e-maili przez [Resend](https://resend.com) (kody do zmiany hasła i powiadomienia o odwołanych zajęciach). `MAIL_FROM` musi być w domenie zweryfikowanej w Resend. Bez `RESEND_API_KEY` e-maile trafiają tylko do logu backendu, co wystarcza do pracy lokalnej (kod widać w konsoli).
+- `PASSWORD_RESET_CODE_MINUTES` (15), `PASSWORD_RESET_MAX_ATTEMPTS` (5): ważność kodu i limit błędnych prób.
 
 Rodzaje karnetów są wczytywane przy starcie, gdy tabela jest pusta (`DEFAULT_PASS_TYPES` w `src/passes/service.py`).
 
-Nie ma migracji: po tej zmianie trzeba usunąć stary `test.db`, bo tabela `users` ma nowe kolumny.
+Migracja `1418aeb77e38` dodaje tabele `pass_top_ups` i `password_reset_codes` oraz kolumnę `class_sessions.client_id`. Aplikacja wykonuje ją sama przy starcie.
 
 ## Testy
 

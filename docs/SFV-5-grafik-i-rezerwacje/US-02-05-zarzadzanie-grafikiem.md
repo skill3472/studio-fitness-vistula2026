@@ -16,6 +16,7 @@ Jako admin chcę dodawać, edytować i usuwać terminy zajęć, aby grafik był 
 | Trener | tak | z listy kont trenerów |
 | Sala | tak | z listy sal |
 | Limit miejsc | tak | co najmniej 1 |
+| Klient | nie | tylko trening personalny: termin widzi i rezerwuje tylko ten klient (sfv-19), limit miejsc 1 |
 
 ## Kryteria akceptacji
 | # | Sytuacja | Wynik |
@@ -36,6 +37,8 @@ Jako admin chcę dodawać, edytować i usuwać terminy zajęć, aby grafik był 
 | 14 | Usunięcie terminu bez żadnych rezerwacji | termin znika z grafiku |
 | 15 | Usunięcie terminu z rezerwacjami (także anulowanymi) | odmowa: „Odwołaj zajęcia zamiast usuwać” |
 | 16 | Klient lub trener próbuje edytować grafik | odmowa (brak uprawnień) |
+| 17 | Trening personalny z limitem innym niż 1 | odmowa: „Trening personalny ma 1 miejsce” |
+| 18 | Zmiana klienta treningu personalnego, gdy jest zapisany | odmowa: „Odwołaj zajęcia i dodaj nowy termin” |
 
 ## Powiązane
 BR-08, BR-09, BR-10, Z7, [US-02-06](US-02-06-odwolanie-zajec.md)

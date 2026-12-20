@@ -1,18 +1,29 @@
 from collections.abc import Generator
 from contextlib import contextmanager
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Query,
+    Response,
+    status,
+)
 
 from auth.dependencies import get_admin, get_optional_user, get_user
 from auth.models import User
+from common import mail
 from common.db.dependencies import get_db
 from passes.exceptions import PassException
 from schedule.exceptions import ScheduleException
 from schedule.models import (
     BookingRead,
+    CancelledReservationRead,
     ClassTypeRead,
     ParticipantList,
     ParticipantRead,
+    ReservationCancel,
     ReservationRead,
     RoomRead,
     SessionCreate,
@@ -73,6 +84,7 @@ def list_sessions(
     """
     Classes from now for 14 days (today included), by start time (US-02-01).
     Public; with a token, `booked_by_me` tells which ones the user booked.
+    A personal training is listed only for its client, its trainer and admins.
     """
     return ScheduleService(db).list_schedule(user, class_type_id, trainer_id)
 
@@ -120,11 +132,20 @@ def delete_session(
 
 @router.post("/sessions/{session_id}/cancel")
 def cancel_session(
-    session_id: int, db=Depends(get_db), admin: User = Depends(get_admin)
+    session_id: int,
+    background_tasks: BackgroundTasks,
+    db=Depends(get_db),
+    admin: User = Depends(get_admin),
 ) -> SessionRead:
-    """Cancels a class; its reservations become "Odwołana" (US-02-06)."""
+    """
+    Cancels a class; its reservations become "Odwołana" (US-02-06). The booked
+    clients get an e-mail, sent after the response (PO decision sfv-16).
+    """
+    service = ScheduleService(db)
     with domain_errors():
-        return session_read(ScheduleService(db).cancel_session(session_id))
+        session = service.cancel_session(session_id)
+    background_tasks.add_task(mail.send, service.class_cancelled_mails(session))
+    return session_read(session)
 
 
 # --- Booking (US-02-02) and participants (US-02-07) -----------------------------
@@ -180,12 +201,22 @@ def list_my_reservations(
 
 @reservations_router.post("/{reservation_id}/cancel")
 def cancel_reservation(
-    reservation_id: int, db=Depends(get_db), user: User = Depends(get_user)
-) -> ReservationRead:
+    reservation_id: int,
+    data: ReservationCancel | None = None,
+    db=Depends(get_db),
+    user: User = Depends(get_user),
+) -> CancelledReservationRead:
     """
     Cancels a reservation (US-02-03): the client their own, up to 12 h before the
-    class; an admin anyone's, until the class starts.
+    class; an admin anyone's, until the class starts. When an admin cancels less
+    than 12 h before, the entry comes back only with `refund_exception: true`
+    (PO decision sfv-15). The body is optional.
     """
+    refund_exception = data.refund_exception if data else False
     with domain_errors():
-        reservation = ScheduleService(db).cancel_reservation(user, reservation_id)
-    return reservation_read(reservation)
+        reservation, returned = ScheduleService(db).cancel_reservation(
+            user, reservation_id, refund_exception=refund_exception
+        )
+    return CancelledReservationRead(
+        **reservation_read(reservation).model_dump(), entry_returned=returned
+    )

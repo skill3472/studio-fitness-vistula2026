@@ -404,3 +404,262 @@ def test_participants_forbidden(api: TestClient, session, register, role):
     )
 
     assert response.status_code == 403
+
+
+# --- PO decision sfv-15: admin cancels less than 12 h before --------------------
+
+
+@pytest.mark.parametrize(
+    ("body", "returned", "left"),
+    [
+        (None, False, 7),
+        ({"refund_exception": False}, False, 7),
+        ({"refund_exception": True}, True, 8),
+    ],
+    ids=["no-body", "no-exception", "exception"],
+)
+def test_admin_late_cancel_refunds_only_with_exception(
+    api: TestClient,
+    add_session,
+    assign,
+    client_headers,
+    admin_headers,
+    body,
+    returned,
+    left,
+):
+    session = add_session(start=NOW + timedelta(hours=3))
+    assign("8 wejść")
+    reservation_id = book(api, session.id, client_headers).json()["id"]
+
+    response = api.post(
+        f"/api/reservations/{reservation_id}/cancel", headers=admin_headers, json=body
+    )
+    my_pass = api.get("/api/passes/me", headers=client_headers).json()
+
+    assert response.status_code == 200
+    assert response.json()["entry_returned"] is returned
+    assert my_pass["entries_left"] == left
+
+
+def test_client_cannot_use_refund_exception(
+    api: TestClient, add_session, assign, client_headers
+):
+    session = add_session(start=NOW + timedelta(hours=3))
+    assign("8 wejść")
+    reservation_id = book(api, session.id, client_headers).json()["id"]
+
+    response = api.post(
+        f"/api/reservations/{reservation_id}/cancel",
+        headers=client_headers,
+        json={"refund_exception": True},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Za późno na anulowanie"
+
+
+# --- PO decision sfv-16: e-mail only when a class is cancelled ------------------
+
+
+def test_cancelling_class_emails_booked_clients(
+    api: TestClient,
+    session,
+    assign,
+    register,
+    client,
+    client_headers,
+    admin_headers,
+    outbox,
+):
+    other = register("ola@example.com", first_name="Ola")
+    assign("8 wejść")
+    assign("8 wejść", user_id=other.id)
+    book(api, session.id, client_headers)
+    reservation_id = book(api, session.id, bearer(other)).json()["id"]
+    api.post(f"/api/reservations/{reservation_id}/cancel", headers=bearer(other))
+    assert outbox == []  # booking and cancelling a reservation send nothing
+
+    api.post(f"/api/schedule/sessions/{session.id}/cancel", headers=admin_headers)
+
+    [message] = outbox
+    assert message.to == client.username
+    assert message.subject == "Zajęcia odwołane: Joga, 7 grudnia o 18:00"
+    assert "Jan" in message.body
+
+
+def test_cancelling_empty_class_sends_nothing(
+    api: TestClient, session, admin_headers, outbox
+):
+    api.post(f"/api/schedule/sessions/{session.id}/cancel", headers=admin_headers)
+
+    assert outbox == []
+
+
+def test_mail_failure_does_not_undo_cancellation(
+    api: TestClient, session, assign, client_headers, admin_headers, monkeypatch
+):
+    from common import mail
+
+    def broken(_):
+        raise OSError("Resend down")
+
+    monkeypatch.setattr(mail, "_deliver", broken)
+    assign("8 wejść")
+    book(api, session.id, client_headers)
+
+    response = api.post(
+        f"/api/schedule/sessions/{session.id}/cancel", headers=admin_headers
+    )
+
+    assert response.status_code == 200
+    assert api.get(f"/api/schedule/sessions/{session.id}").json()["cancelled"]
+
+
+# --- PO decision sfv-19: personal training --------------------------------------
+
+
+@pytest.fixture
+def personal(add_session, client):
+    return add_session(capacity=1, client_id=client.id, class_type="Trening personalny")
+
+
+@pytest.mark.parametrize(
+    ("who", "visible"),
+    [
+        (None, False),
+        ("other_headers", False),
+        ("client_headers", True),
+        ("trainer_headers", True),
+        ("admin_headers", True),
+    ],
+)
+def test_personal_training_visible_only_to_its_client(
+    api: TestClient, personal, register, request, who, visible
+):
+    if who == "other_headers":
+        headers = bearer(register("ola@example.com"))
+    elif who is None:
+        headers = {}
+    else:
+        headers = request.getfixturevalue(who)
+
+    listed = api.get("/api/schedule/sessions", headers=headers).json()
+    single = api.get(f"/api/schedule/sessions/{personal.id}", headers=headers)
+
+    assert ([s["id"] for s in listed] == [personal.id]) is visible
+    assert single.status_code == (200 if visible else 404)
+
+
+def test_personal_training_shows_its_client(
+    api: TestClient, personal, client, client_headers
+):
+    [listed] = api.get("/api/schedule/sessions", headers=client_headers).json()
+
+    assert listed["client"] == {
+        "id": client.id,
+        "first_name": "Jan",
+        "last_name": "Kowalski",
+    }
+
+
+def test_only_assigned_client_books_personal_training(
+    api: TestClient, personal, register, assign, client_headers
+):
+    other = register("ola@example.com")
+    assign("8 wejść", user_id=other.id)
+    assign("8 wejść")
+
+    refused = book(api, personal.id, bearer(other))
+    booked = book(api, personal.id, client_headers)
+
+    assert (refused.status_code, refused.json()["detail"]) == (
+        404,
+        "Nie znaleziono zajęć",
+    )
+    assert booked.status_code == 201
+
+
+def test_create_personal_training(api: TestClient, session_body, client, admin_headers):
+    response = api.post(
+        "/api/schedule/sessions",
+        headers=admin_headers,
+        json=session_body | {"capacity": 1, "client_id": client.id},
+    )
+
+    assert response.status_code == 201
+    assert response.json()["client"]["id"] == client.id
+
+
+@pytest.mark.parametrize(
+    ("change", "status", "detail"),
+    [
+        ({"capacity": 2}, 422, "Trening personalny ma 1 miejsce"),
+        ({"capacity": 1, "client_id": 9999}, 404, "Nie znaleziono klienta"),
+    ],
+)
+def test_create_personal_training_rejections(
+    api: TestClient, session_body, client, admin_headers, change, status, detail
+):
+    body = session_body | {"client_id": client.id} | change
+
+    response = api.post("/api/schedule/sessions", headers=admin_headers, json=body)
+
+    assert (response.status_code, response.json()["detail"]) == (status, detail)
+
+
+def test_trainer_cannot_be_personal_client(
+    api: TestClient, session_body, trainer, admin_headers
+):
+    response = api.post(
+        "/api/schedule/sessions",
+        headers=admin_headers,
+        json=session_body | {"capacity": 1, "client_id": trainer.id},
+    )
+
+    assert response.status_code == 404
+
+
+def test_open_class_becomes_personal_and_back(
+    api: TestClient, session, client, admin_headers
+):
+    url = f"/api/schedule/sessions/{session.id}"
+
+    made = api.patch(
+        url, headers=admin_headers, json={"capacity": 1, "client_id": client.id}
+    )
+    kept = api.patch(url, headers=admin_headers, json={"room_id": session.room_id})
+    opened = api.patch(
+        url, headers=admin_headers, json={"client_id": None, "capacity": 5}
+    )
+
+    assert made.json()["client"]["id"] == client.id
+    assert kept.json()["client"]["id"] == client.id
+    assert (opened.json()["client"], opened.json()["capacity"]) == (None, 5)
+
+
+def test_booked_personal_training_keeps_its_client(
+    api: TestClient, personal, register, assign, client_headers, admin_headers
+):
+    other = register("ola@example.com")
+    assign("8 wejść")
+    book(api, personal.id, client_headers)
+
+    response = api.patch(
+        f"/api/schedule/sessions/{personal.id}",
+        headers=admin_headers,
+        json={"client_id": other.id},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Odwołaj zajęcia i dodaj nowy termin"
+
+
+def test_cancelled_personal_training_emails_unbooked_client(
+    api: TestClient, personal, client, admin_headers, outbox
+):
+    api.post(f"/api/schedule/sessions/{personal.id}/cancel", headers=admin_headers)
+
+    [message] = outbox
+    assert message.to == client.username
+    assert message.subject.startswith("Zajęcia odwołane: Trening personalny")

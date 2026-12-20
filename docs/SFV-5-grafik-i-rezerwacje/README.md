@@ -15,18 +15,19 @@
 | Termin zajęć | konkretne zajęcia w grafiku: data, godzina, trener, sala, limit miejsc | Joga, wt. 18:00, limit 12 |
 | Rezerwacja | zapis klienta na konkretny termin | Jan zapisany na Jogę we wt. 18:00 |
 
-Trening personalny to po prostu termin z limitem 1 miejsca, więc nie potrzebuje osobnego modułu.
+Trening personalny to termin z limitem 1 miejsca przypisany do jednego klienta. Widzi go w grafiku i zapisuje się na niego tylko ten klient (decyzja PO sfv-19), więc nie potrzebuje osobnego modułu.
 
-## Założenia (do potwierdzenia z Product Ownerem)
+## Założenia (potwierdzone przez PO 17.12.2026)
 | Nr | Założenie |
 |---|---|
 | Z1 | Karnet jest ilościowy (np. 8 wejść) albo czasowy (np. miesiąc bez limitu). Szczegóły należą do SFV-4. |
 | Z2 | Zapis od razu zużywa 1 wejście z karnetu ilościowego. |
 | Z3 | Grafik pokazuje 14 dni do przodu, licząc od dziś. |
 | Z4 | Grafik widzi każdy. Zapis wymaga zalogowania. |
-| Z5 | Admin może anulować rezerwację w każdej chwili przed rozpoczęciem zajęć. Wejście zawsze wraca. |
-| Z6 | Klient ma najwyżej jeden aktywny karnet naraz. Przy zapisie system sprawdza właśnie ten karnet. |
-| Z7 | Rodzaje zajęć, sale i konta trenerów są wprowadzone do systemu na starcie. Trener musi mieć konto, żeby widzieć swoje zajęcia (US-02-07). |
+| Z5 | Admin może anulować rezerwację w każdej chwili przed rozpoczęciem zajęć. Mniej niż 12 h przed zajęciami wejście nie wraca, chyba że admin zaznaczy wyjątek (sfv-15). |
+| Z6 | Klient ma jeden karnet w jednym okresie. Przy zapisie system sprawdza karnet ważny w dniu zajęć (sfv-7, sfv-10). |
+| Z7 | Rodzaje zajęć, sale i konta trenerów są wprowadzone do systemu na starcie (sfv-9, sfv-21). Trener musi mieć konto, żeby widzieć swoje zajęcia (US-02-07). |
+| Z8 | Przy odwołaniu zajęć zapisani klienci dostają e-mail. Innych powiadomień nie ma (sfv-16). |
 
 ## Reguły biznesowe
 | Nr | Reguła |
@@ -41,12 +42,13 @@ Trening personalny to po prostu termin z limitem 1 miejsca, więc nie potrzebuje
 | BR-08 | Termin, na który jest jakakolwiek rezerwacja (także anulowana), można tylko odwołać, nie usunąć. |
 | BR-09 | Limitu miejsc nie można zmniejszyć poniżej liczby zapisanych osób. |
 | BR-10 | Terminowi, na który ktoś jest zapisany, nie można zmienić daty ani godziny. Trzeba go odwołać i dodać nowy. |
+| BR-11 | Trening personalny widzą tylko jego klient, trener i admin. Zapisać się może tylko jego klient. |
 
 ## Statusy rezerwacji
 | Status | Kiedy | Czy wejście wraca |
 |---|---|---|
 | Aktywna | po udanym zapisie | nie dotyczy |
-| Anulowana | klient anulował co najmniej 12 h przed zajęciami albo anulował admin przed ich rozpoczęciem | tak |
+| Anulowana | klient anulował co najmniej 12 h przed zajęciami albo anulował admin przed ich rozpoczęciem | tak; gdy admin anulował mniej niż 12 h przed, tylko z wyjątkiem |
 | Odwołana | admin odwołał zajęcia | tak |
 | Odbyta | zajęcia minęły | nie |
 
@@ -70,4 +72,6 @@ Statusu „Odbyta” nie zapisujemy w bazie, tylko go wyliczamy: rezerwacja jest
 - **Logowanie i role:** odróżnienie gościa, klienta, admina i trenera.
 
 ## Poza zakresem v1
-Lista rezerwowa, zajęcia cykliczne (np. „co wtorek”), powiadomienia mailowe, oznaczanie nieobecności, płatności online, zarządzanie salami, rodzajami zajęć i trenerami.
+Oznaczanie nieobecności, płatności online, zarządzanie salami i powiadomienia mailowe inne niż o odwołaniu zajęć.
+
+W wersji 2 (decyzje PO): lista rezerwowa i zajęcia cykliczne (np. „co wtorek”) (sfv-17), panel do zarządzania rodzajami karnetów, rodzajami zajęć i trenerami (sfv-9, sfv-21).

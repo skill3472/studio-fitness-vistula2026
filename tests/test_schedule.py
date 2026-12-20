@@ -371,16 +371,55 @@ def test_client_too_late(schedule, client, booked, at):
         schedule.cancel_reservation(client, reservation.id)
 
 
-def test_admin_cancels_late(db, schedule, admin, booked, at):
+def test_admin_cancels_late_keeps_entry(db, schedule, admin, booked, at):
+    """PO decision sfv-15: below 12 h the spot comes back, the entry does not."""
     reservation, session, cp = booked
     at(session.starts_at - timedelta(minutes=10))
 
-    schedule.cancel_reservation(admin, reservation.id)
+    _, returned = schedule.cancel_reservation(admin, reservation.id)
     db.refresh(cp)
+    db.refresh(session)
 
     assert reservation.status == ReservationStatus.CANCELLED
     assert reservation.cancelled_by_id == admin.id
-    assert cp.entries_left == 8
+    assert session.booked == 0
+    assert (returned, cp.entries_left) == (False, 7)
+
+
+def test_admin_cancels_late_with_exception(db, schedule, admin, booked, at):
+    reservation, session, cp = booked
+    at(session.starts_at - timedelta(minutes=10))
+
+    _, returned = schedule.cancel_reservation(
+        admin, reservation.id, refund_exception=True
+    )
+    db.refresh(cp)
+
+    assert (returned, cp.entries_left) == (True, 8)
+
+
+def test_admin_cancels_in_time_returns_entry(db, schedule, admin, booked):
+    reservation, _, cp = booked
+
+    _, returned = schedule.cancel_reservation(admin, reservation.id)
+    db.refresh(cp)
+
+    assert (returned, cp.entries_left) == (True, 8)
+
+
+def test_late_cancellation_without_refund_is_final(
+    db, schedule, passes, admin, booked, at
+):
+    """The kept entry is not returned later by another refund of that reservation."""
+    reservation, session, cp = booked
+    at(session.starts_at - timedelta(minutes=10))
+    schedule.cancel_reservation(admin, reservation.id)
+
+    with pytest.raises(ReservationNotActive):
+        schedule.cancel_reservation(admin, reservation.id, refund_exception=True)
+    db.refresh(cp)
+
+    assert cp.entries_left == 7
 
 
 @pytest.mark.parametrize("who", ["client", "admin"])

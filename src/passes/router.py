@@ -5,8 +5,14 @@ from fastapi import APIRouter, Depends, Query
 from auth.dependencies import get_user
 from auth.models import User
 from common.db.dependencies import get_db
+from config import settings
 from passes.exceptions import PassCheckFailed
-from passes.models import ClientPassRead, PassCheckResult, PassTypeRead
+from passes.models import (
+    ClientPassRead,
+    ExtraEntryPrice,
+    PassCheckResult,
+    PassTypeRead,
+)
 from passes.service import PassService, client_pass_read, pass_type_read
 
 router = APIRouter()
@@ -16,6 +22,15 @@ router = APIRouter()
 def list_pass_types(db=Depends(get_db)) -> list[PassTypeRead]:
     """Pass types in the studio's offer (US-01-03). Public, also for guests."""
     return [pass_type_read(t) for t in PassService(db).list_pass_types()]
+
+
+@router.get("/extra-entry-price")
+def get_extra_entry_price() -> ExtraEntryPrice:
+    """
+    Price of one extra entry bought at the reception when a quantity pass runs
+    out (US-01-08). Public; null when the studio has not set it.
+    """
+    return ExtraEntryPrice(price=settings.EXTRA_ENTRY_PRICE)
 
 
 @router.get("/me")
@@ -28,6 +43,14 @@ def get_my_pass(
     """
     client_pass = PassService(db).get_current_pass(user.id)
     return client_pass_read(client_pass) if client_pass else None
+
+
+@router.get("/me/all")
+def list_my_passes(
+    db=Depends(get_db), user: User = Depends(get_user)
+) -> list[ClientPassRead]:
+    """All of the logged-in client's passes, newest first, also ones assigned in advance."""
+    return [client_pass_read(p) for p in PassService(db).list_client_passes(user.id)]
 
 
 @router.get("/me/check")

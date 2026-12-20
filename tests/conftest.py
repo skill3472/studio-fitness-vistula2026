@@ -22,6 +22,7 @@ from auth.models import User, UserRegister
 from auth.schema import Role
 from auth.service import AuthService
 from auth.utils import create_access_token
+from common import mail
 from common.db.database import Base
 from common.db.dependencies import get_db
 from main import app
@@ -58,6 +59,14 @@ def fixed_today(monkeypatch: pytest.MonkeyPatch) -> None:
 def fixed_now(monkeypatch: pytest.MonkeyPatch) -> None:
     """The schedule depends on the current time; pin it to NOW."""
     monkeypatch.setattr("schedule.service.now", lambda: NOW)
+
+
+@pytest.fixture(autouse=True)
+def outbox(monkeypatch: pytest.MonkeyPatch) -> list[mail.Mail]:
+    """E-mails the app sends; nothing ever goes to a real mail server."""
+    sent: list[mail.Mail] = []
+    monkeypatch.setattr(mail, "_deliver", sent.extend)
+    return sent
 
 
 @pytest.fixture
@@ -182,11 +191,13 @@ def add_session(
         trainer_id: int | None = None,
         room: str = "Sala 1",
         class_type: str = "Joga",
+        client_id: int | None = None,
     ) -> ClassSession:
         session = ClassSession(
             class_type_id=class_types[class_type].id,
             trainer_id=trainer_id or trainer.id,
             room_id=rooms[room].id,
+            client_id=client_id,
             starts_at=start,
             ends_at=start + timedelta(minutes=minutes),
             capacity=capacity,

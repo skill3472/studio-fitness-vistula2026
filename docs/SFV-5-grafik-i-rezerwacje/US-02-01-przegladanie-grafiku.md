@@ -27,6 +27,8 @@ Jako gość lub klient chcę przeglądać grafik zajęć na najbliższe dni, aby
 | 8 | Dzień bez zajęć | komunikat „Brak zajęć tego dnia” |
 | 9 | Filtr po rodzaju zajęć lub trenerze (Should) | tylko pasujące terminy |
 | 10 | Filtr, do którego nic nie pasuje | komunikat „Brak zajęć dla wybranych filtrów” |
+| 11 | Trening personalny innego klienta (sfv-19) | nie jest pokazywany (także gościom) |
+| 12 | Mój trening personalny | widoczny jak inne zajęcia, z informacją, że jest tylko dla mnie |
 
 ## Powiązane
 Z3, Z4, BR-05, [US-02-02](US-02-02-zapis-na-zajecia.md)

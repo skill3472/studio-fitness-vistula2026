@@ -35,3 +35,12 @@ class ForbiddenError(UserException):
     """The user is authenticated but not allowed to perform this action."""
 
     status_code: int = status.HTTP_403_FORBIDDEN
+
+
+class InvalidResetCode(UserException):
+    """The password reset code is wrong, expired, used or tried too many times."""
+
+    status_code: int = status.HTTP_400_BAD_REQUEST
+
+    def __init__(self, message: str = "Niepoprawny lub wygasły kod"):
+        super().__init__(message)

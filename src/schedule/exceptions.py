@@ -41,6 +41,13 @@ class RoomNotFound(ScheduleException):
     default_message = "Nie znaleziono sali"
 
 
+class ClientNotFound(ScheduleException):
+    """The client chosen for a personal training does not exist (sfv-19)."""
+
+    status_code = status.HTTP_404_NOT_FOUND
+    default_message = "Nie znaleziono klienta"
+
+
 class Forbidden(ScheduleException):
     """US-02-03 #6, US-02-05 #16, US-02-07 #4 and #6."""
 
@@ -117,6 +124,12 @@ class InvalidSession(ScheduleException):
     status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
+class PersonalSessionCapacity(InvalidSession):
+    """A personal training is for its one assigned client (sfv-19)."""
+
+    default_message = "Trening personalny ma 1 miejsce"
+
+
 class SessionInPast(InvalidSession):
     """US-02-05 #3."""
 
@@ -153,6 +166,12 @@ class CapacityBelowBooked(ScheduleConflict):
 
 class TimeChangeWithBookings(ScheduleConflict):
     """US-02-05 #12, BR-10."""
+
+    default_message = "Odwołaj zajęcia i dodaj nowy termin"
+
+
+class ClientChangeWithBookings(ScheduleConflict):
+    """A booked personal training cannot be handed to another client (sfv-19)."""
 
     default_message = "Odwołaj zajęcia i dodaj nowy termin"
 

@@ -20,10 +20,12 @@ Jako admin chcę przypisać klientowi karnet, aby mógł zapisywać się na zaj�
 | --- | --- | --- |
 | 1 | Admin przypisuje poprawny karnet ilościowy | karnet pojawia się u klienta z pełną liczbą wejść |
 | 2 | Admin przypisuje karnet czasowy | karnet pojawia się u klienta z datami ważności |
-| 3 | Klient ma już aktywny karnet | odmowa: „Klient ma już aktywny karnet” |
+| 3 | Klient ma już ważny karnet z wolnymi wejściami, którego okres nakłada się na nowy | odmowa: „Klient ma już karnet w tym okresie” |
 | 4 | Data końca jest wcześniejsza niż data początku | odmowa: „Niepoprawny okres ważności” |
 | 5 | Osoba bez roli admina próbuje przypisać karnet | odmowa (brak uprawnień) |
 | 6 | Wskazany klient nie istnieje | odmowa: „Nie znaleziono klienta” |
+| 7 | Karnet na kolejny okres, gdy obecny jest jeszcze ważny, a okresy się nie nakładają (sfv-7) | karnet pojawia się u klienta jako nadchodzący |
+| 8 | Obecny karnet ilościowy jest wykorzystany (0 wejść) (sfv-6) | nowy karnet można przypisać od razu |
 
 ## Powiązane
 

@@ -1,7 +1,8 @@
 import enum
 from datetime import UTC, date, datetime
+from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, Enum, ForeignKey
+from sqlalchemy import CheckConstraint, Enum, ForeignKey, Numeric
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from common.db.database import Base
@@ -70,6 +71,33 @@ class ClientPass(Base):
     )
 
     pass_type: Mapped[PassType] = relationship(lazy="joined")
+
+
+class PassTopUp(Base):
+    """
+    Extra entries the reception added to a used-up quantity pass (PO decision sfv-7).
+    The pass's `entries_total` and `entries_left` already include them; this is the
+    record of when, by whom and at what price.
+    """
+
+    __tablename__ = "pass_top_ups"
+    __table_args__ = (CheckConstraint("entries > 0", name="entries_positive"),)
+
+    id: Mapped[int] = mapped_column(autoincrement=True, primary_key=True)
+    client_pass_id: Mapped[int] = mapped_column(
+        ForeignKey("client_passes.id"), index=True, nullable=False
+    )
+    entries: Mapped[int] = mapped_column(nullable=False)
+    # Price of one entry at the time (EXTRA_ENTRY_PRICE); NULL when not configured.
+    price_per_entry: Mapped[Decimal | None] = mapped_column(
+        Numeric(10, 2), nullable=True
+    )
+    added_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        default=lambda: datetime.now(UTC), nullable=False
+    )
 
 
 class PassUsage(Base):
