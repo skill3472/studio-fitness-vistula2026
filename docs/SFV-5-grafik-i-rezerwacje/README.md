@@ -5,7 +5,7 @@
 ## Aktorzy
 - **Gość (niezalogowany)**: tylko przegląda grafik.
 - **Klient**: przegląda grafik, zapisuje się, anuluje swoje rezerwacje.
-- **Admin (recepcja)**: układa grafik, odwołuje zajęcia, może anulować rezerwację za klienta.
+- **Admin (recepcja)**: układa grafik, odwołuje zajęcia, może anulować rezerwację za klienta, nadaje i odbiera uprawnienia trenera.
 - **Trener**: widzi listę uczestników swoich zajęć.
 
 ## Pojęcia
@@ -26,7 +26,7 @@ Trening personalny to termin z limitem 1 miejsca przypisany do jednego klienta. 
 | Z4 | Grafik widzi każdy. Zapis wymaga zalogowania. |
 | Z5 | Admin może anulować rezerwację w każdej chwili przed rozpoczęciem zajęć. Mniej niż 12 h przed zajęciami wejście nie wraca, chyba że admin zaznaczy wyjątek (sfv-15). |
 | Z6 | Klient ma jeden karnet w jednym okresie. Przy zapisie system sprawdza karnet ważny w dniu zajęć (sfv-7, sfv-10). |
-| Z7 | Rodzaje zajęć, sale i konta trenerów są wprowadzone do systemu na starcie (sfv-9, sfv-21). Trener musi mieć konto, żeby widzieć swoje zajęcia (US-02-07). |
+| Z7 | Rodzaje zajęć i sale są wprowadzone do systemu na starcie (sfv-9). Trenerem zostaje konto klienta, któremu admin nada uprawnienia w panelu (SFV-62, US-02-08). Trener musi mieć konto, żeby widzieć swoje zajęcia (US-02-07). |
 | Z8 | Przy odwołaniu zajęć zapisani klienci dostają e-mail. Innych powiadomień nie ma (sfv-16). |
 
 ## Reguły biznesowe
@@ -43,6 +43,8 @@ Trening personalny to termin z limitem 1 miejsca przypisany do jednego klienta. 
 | BR-09 | Limitu miejsc nie można zmniejszyć poniżej liczby zapisanych osób. |
 | BR-10 | Terminowi, na który ktoś jest zapisany, nie można zmienić daty ani godziny. Trzeba go odwołać i dodać nowy. |
 | BR-11 | Trening personalny widzą tylko jego klient, trener i admin. Zapisać się może tylko jego klient. |
+| BR-12 | Konto ma jedną rolę naraz: klient, trener albo admin (SFV-62, sfv-4). Uprawnienia trenera można nadać tylko klientowi. |
+| BR-13 | Trenerowi, który ma zaplanowane zajęcia (nieodwołane i jeszcze niezakończone), nie można odebrać uprawnień. Minione zajęcia zostają przy nim (SFV-62). |
 
 ## Statusy rezerwacji
 | Status | Kiedy | Czy wejście wraca |
@@ -66,6 +68,7 @@ Statusu „Odbyta” nie zapisujemy w bazie, tylko go wyliczamy: rezerwacja jest
 | [US-02-05](US-02-05-zarzadzanie-grafikiem.md) | Zarządzanie grafikiem | Admin | Must |
 | [US-02-06](US-02-06-odwolanie-zajec.md) | Odwołanie zajęć | Admin | Should |
 | [US-02-07](US-02-07-lista-uczestnikow.md) | Lista uczestników | Trener, Admin | Could |
+| [US-02-08](US-02-08-uprawnienia-trenera.md) | Uprawnienia trenera | Admin | Should |
 
 ## Zależności
 - **SFV-4 (klienci i karnety):** ważność karnetu i liczba wejść. Potrzebne w US-02-02, US-02-03 i US-02-06.
@@ -74,4 +77,4 @@ Statusu „Odbyta” nie zapisujemy w bazie, tylko go wyliczamy: rezerwacja jest
 ## Poza zakresem v1
 Oznaczanie nieobecności, płatności online, zarządzanie salami i powiadomienia mailowe inne niż o odwołaniu zajęć.
 
-W wersji 2 (decyzje PO): lista rezerwowa i zajęcia cykliczne (np. „co wtorek”) (sfv-17), panel do zarządzania rodzajami karnetów, rodzajami zajęć i trenerami (sfv-9, sfv-21).
+W wersji 2 (decyzje PO): lista rezerwowa i zajęcia cykliczne (np. „co wtorek”) (sfv-17), panel do zarządzania rodzajami karnetów i rodzajami zajęć (sfv-9). Uprawnienia trenera admin nadaje w panelu już teraz (SFV-62).

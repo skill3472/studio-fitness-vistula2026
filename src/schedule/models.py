@@ -51,6 +51,12 @@ class TrainerRead(BaseModel):
     last_name: str
 
 
+class TrainerGrant(BaseModel):
+    """The client who gets the trainer role (US-02-08, SFV-62)."""
+
+    user_id: int
+
+
 class SessionClientRead(BaseModel):
     """The client a personal training is for (sfv-19)."""
 

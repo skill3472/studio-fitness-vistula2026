@@ -6,7 +6,7 @@ Pełny, aktualny opis: `http://127.0.0.1:8000/docs` (Swagger) po uruchomieniu ba
 
 | Sekcja | Dla kogo |
 | --- | --- |
-| [Decyzje PO](#decyzje-po) | Product Owner: decyzje z 17.12.2026 |
+| [Decyzje PO](#decyzje-po) | Product Owner: decyzje z 17.12.2026 i 20.12.2026 |
 | [Endpointy](#endpointy) | wszyscy |
 | [Dla frontendu](#dla-frontendu) | programista frontendu |
 | [Konfiguracja](#konfiguracja), [Testy](#testy) | backend, DevOps, testerzy |
@@ -33,6 +33,19 @@ Decyzje z 17.12.2026 (Aleksander Surganow). Numery to numery pytań z listy dla 
 | sfv-19 | Trening personalny jest widoczny tylko dla przypisanego klienta. | **zmiana:** pole `client_id` w terminie |
 | sfv-20 | Odwołanie zajęć i lista uczestników: priorytety bez zmian. | bez zmian |
 
+### Uprawnienia trenera (SFV-62, 20.12.2026)
+
+Decyzja Aleksandra Surganowa z 20.12.2026 (zgłoszenie SFV-62):
+
+| Nr | Decyzja | Co to zmienia w backendzie |
+| --- | --- | --- |
+| 1 | Admin nadaje i odbiera uprawnienia trenera z panelu, a konfiguracja przestaje być źródłem trenerów. | **zmiana:** `POST /api/schedule/trainers`, `DELETE /api/schedule/trainers/{id}`; usunięta zmienna `TRAINERS` |
+| 2 | Odebranie uprawnień jest zablokowane, dopóki trener ma zaplanowane zajęcia. | **zmiana:** 409 „Trener ma zaplanowane zajęcia” |
+| 3 | Historia zajęć zostaje z trenerem. | minione i odwołane zajęcia zachowują `trainer_id` |
+| 4 | Użytkownik ma jedną rolę naraz (sfv-4). | nadanie zmienia klienta w trenera, odebranie trenera w klienta; admina nie można zrobić trenerem |
+
+Decyzja zastępuje sfv-21 (konta trenerów z konfiguracji). Szczegóły w [US-02-08](US-02-08-uprawnienia-trenera.md).
+
 Kod do zmiany hasła (sfv-23, SFV-4) też idzie e-mailem. To nie jest powiadomienie, tylko część odzyskiwania hasła, o które prosi sam klient.
 
 ## Endpointy
@@ -44,6 +57,8 @@ Kod do zmiany hasła (sfv-23, SFV-4) też idzie e-mailem. To nie jest powiadomie
 | `GET /api/schedule/class-types` | każdy | – | rodzaje zajęć (filtr, formularz admina) |
 | `GET /api/schedule/trainers` | każdy | – | trenerzy (filtr, formularz admina) |
 | `GET /api/schedule/rooms` | każdy | – | sale (formularz admina) |
+| `POST /api/schedule/trainers` | admin | US-02-08 | `{"user_id": 5}`: nadanie uprawnień trenera klientowi → 201 `{id, first_name, last_name}` |
+| `DELETE /api/schedule/trainers/{id}` | admin | US-02-08 | odebranie uprawnień trenera, konto wraca do roli klienta → 204 |
 | `POST /api/schedule/sessions/{id}/reservations` | klient | US-02-02 | zapis → 201 |
 | `GET /api/reservations/me` | zalogowany | US-02-04 | moje rezerwacje, od najwcześniejszych zajęć |
 | `POST /api/reservations/{id}/cancel` | klient (swoje), admin (każdą) | US-02-03 | anulowanie; opcjonalnie `{"refund_exception": true}` (admin) |
@@ -139,10 +154,11 @@ Błędy domenowe zwracają `{"detail": "<komunikat z historyjki>"}`.
 | --- | --- |
 | 401 | brak logowania (frontend przekierowuje do logowania) |
 | 403 | „Brak uprawnień” |
-| 404 | „Nie znaleziono zajęć” (także cudzy trening personalny), „Nie znaleziono rezerwacji”, „Nie znaleziono rodzaju zajęć / trenera / sali / klienta” |
+| 404 | „Nie znaleziono zajęć” (także cudzy trening personalny), „Nie znaleziono rezerwacji”, „Nie znaleziono rodzaju zajęć / trenera / sali / klienta”, „Nie znaleziono użytkownika” |
 | 409 (zapis) | „Zajęcia zostały odwołane”, „Zapisy na te zajęcia są zamknięte”, „Masz już rezerwację na te zajęcia”, „Masz w tym czasie inne zajęcia”, „Nie masz aktywnego karnetu”, „Karnet nie obejmuje tej daty”, „Brak wolnych wejść na karnecie”, „Brak wolnych miejsc” |
 | 409 (anulowanie) | „Za późno na anulowanie”, „Zajęcia już się rozpoczęły”, „Rezerwacja nie jest aktywna” |
 | 409 (grafik) | „Trener jest zajęty w tym czasie”, „Sala jest zajęta w tym czasie”, „Limit miejsc nie może być mniejszy niż liczba zapisanych osób”, „Odwołaj zajęcia i dodaj nowy termin”, „Odwołaj zajęcia zamiast usuwać”, „Zajęcia są już odwołane”, „Nie można edytować zajęć, które się rozpoczęły lub zostały odwołane” |
+| 409 (uprawnienia trenera) | „Użytkownik jest już trenerem”, „Uprawnienia trenera można nadać tylko klientowi”, „Klient ma zaplanowane zajęcia”, „Trener ma zaplanowane zajęcia” |
 | 422 | „Nie można dodać zajęć w przeszłości”, „Koniec zajęć musi być później niż początek”, „Trening personalny ma 1 miejsce”; brak pola lub limit < 1 to standardowa lista błędów walidacji z `loc` |
 
 Przy kilku niespełnionych warunkach zapisu backend zwraca pierwszy z nich, w kolejności z US-02-02.
@@ -154,11 +170,17 @@ Przy kilku niespełnionych warunkach zapisu backend zwraca pierwszy z nich, w ko
 - `pages/ReservationsPage.jsx`: `GET /api/reservations/me`. Wartości `status` są takie same jak w `lib/reservations.js` (`STATUS`). Backend zwraca już `completed`, a `cancellable` może zastąpić `canCancel`.
 - Trener potrzebuje widoku „Moje zajęcia”: grafik z `trainer_id` = własne `id` (z `/api/auth/me`, `role: "trainer"`) i lista uczestników z `/participants`.
 
+### Panel admina: uprawnienia trenera (US-02-08, SFV-62)
+
+- **Nadanie:** przy kliencie na liście klientów (`GET /api/clients`) przycisk „Nadaj uprawnienia trenera”, który wysyła `POST /api/schedule/trainers` z `{"user_id": <id klienta>}`. Po 201 klient znika z `GET /api/clients` i pojawia się w `GET /api/schedule/trainers`, więc obie listy trzeba odświeżyć.
+- **Odebranie:** lista trenerów z `GET /api/schedule/trainers` z przyciskiem „Odbierz uprawnienia trenera”, który wysyła `DELETE /api/schedule/trainers/{id}`. Po 204 konto wraca na listę klientów. Warto zapytać o potwierdzenie przed wysłaniem.
+- **Błędy:** pokazać `detail` z odpowiedzi, bez zmian. Najczęstsze: 409 „Trener ma zaplanowane zajęcia” (trzeba najpierw przepisać jego zajęcia innemu trenerowi albo je odwołać) i 409 „Klient ma zaplanowane zajęcia”. Pełna lista w sekcji [Błędy](#błędy).
+- Jeśli frontend gdzieś opisuje zmienną `TRAINERS` albo tworzenie trenerów w `.env`, ten opis jest nieaktualny.
+- Osoba, której zmieniono rolę, widzi nową rolę w `GET /api/auth/me` od razu, bez ponownego logowania. Frontend, który trzyma rolę w pamięci, powinien pobrać `/me` ponownie po odświeżeniu strony.
+
 ## Konfiguracja
 
-- `TRAINERS`: konta trenerów tworzone przy starcie (Z7), jako lista JSON:
-  `TRAINERS='[{"email": "anna@studio.pl", "password": "...", "first_name": "Anna", "last_name": "Nowak"}]'`.
-  Istniejących kont backend nie zmienia.
+- Trenerów nie ustawia się już w konfiguracji (SFV-62). Zmienna `TRAINERS` została usunięta: jeśli zostanie w `.env`, backend ją pomija. Konta trenerów utworzone wcześniej z `TRAINERS` zostają trenerami.
 - Rodzaje zajęć i sale są wczytywane przy starcie, gdy tabele są puste (`DEFAULT_CLASS_TYPES` i `DEFAULT_ROOMS` w `src/schedule/service.py`).
 - `TIMEZONE` (domyślnie `Europe/Warsaw`) wyznacza „teraz” dla grafiku i reguły 12 h.
 - Migracja `0db9cee50834` dodaje tabele i rolę `trainer`, a `1418aeb77e38` kolumnę `client_id` (trening personalny). Aplikacja wykonuje je sama przy starcie.
@@ -167,5 +189,5 @@ Przy kilku niespełnionych warunkach zapisu backend zwraca pierwszy z nich, w ko
 ## Testy
 
 ```
-uv run pytest tests/test_schedule.py tests/test_schedule_api.py
+uv run pytest tests/test_schedule.py tests/test_schedule_api.py tests/test_trainer_role.py
 ```

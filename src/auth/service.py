@@ -247,34 +247,6 @@ class AuthService:
         reset.used_at = utcnow()
         self.db.commit()
 
-    def ensure_trainer(
-        self, email: str, password: str, first_name: str, last_name: str
-    ) -> None:
-        """
-        Creates a trainer account if no user has this e-mail yet (Z7).
-
-        Notes:
-            - An existing account is left as it is, so a restart never changes
-              passwords or turns a client with passes into a trainer.
-        """
-        email = email.strip().lower()
-        existing = self.db.execute(
-            select(User).where(User.username == email)
-        ).scalar_one_or_none()
-        if existing is not None:
-            return
-
-        self.db.add(
-            User(
-                username=email,
-                password_hash=hash_password(password),
-                first_name=first_name,
-                last_name=last_name,
-                role=Role.TRAINER,
-            )
-        )
-        self.db.commit()
-
     def ensure_admin(self, email: str, password: str) -> None:
         """Creates the initial admin account if no user has this e-mail yet."""
         email = email.strip().lower()

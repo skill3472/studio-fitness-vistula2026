@@ -43,10 +43,6 @@ async def lifespan(app: FastAPI):
         auth = AuthService(db)
         if settings.ADMIN_EMAIL and settings.ADMIN_PASSWORD:
             auth.ensure_admin(settings.ADMIN_EMAIL, settings.ADMIN_PASSWORD)
-        for trainer in settings.TRAINERS:
-            auth.ensure_trainer(
-                trainer.email, trainer.password, trainer.first_name, trainer.last_name
-            )
     yield
 
 

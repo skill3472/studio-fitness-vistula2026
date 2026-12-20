@@ -6,7 +6,7 @@ Pełny, aktualny opis: `http://127.0.0.1:8000/docs` (Swagger) po uruchomieniu ba
 
 | Sekcja | Dla kogo |
 | --- | --- |
-| [Decyzje PO](#decyzje-po) | Product Owner: decyzje z 17.12.2026 i to, co jeszcze trzeba ustalić |
+| [Decyzje PO](#decyzje-po) | Product Owner: decyzje z 17.12.2026 i 20.12.2026 oraz to, co jeszcze trzeba ustalić |
 | [Endpointy](#endpointy) | wszyscy: lista endpointów SFV-4 |
 | [Zmiany wymagane we frontendzie](#zmiany-wymagane-we-frontendzie) | programista frontendu |
 | [Dla programistów SFV-5](#dla-programistów-sfv-5-backend-rezerwacji) | programista backendu rezerwacji: jak korzystać z karnetów; to nie są decyzje dla PO |
@@ -23,10 +23,11 @@ Decyzje z 17.12.2026 (Aleksander Surganow). Numery to numery pytań z listy dla 
 | sfv-8 | Płatności i zakup online są poza wersją 1. Karnety przypisuje tylko recepcja. | bez zmian (Z2 potwierdzone) |
 | sfv-9 | W wersji 1 nie ma panelu do zarządzania ofertą. Rodzaje karnetów są wpisane na starcie. Panel do karnetów, rodzajów zajęć i trenerów będzie w wersji 2. | bez zmian |
 | sfv-10 | Jeden karnet w jednym okresie rozliczeniowym. Dokupienie pojedynczej lekcji może wejść w wersji 2. | reguła BR-01-03 sprawdza teraz nakładanie się okresów |
-| sfv-21 | Konta trenerów w wersji 1 przez konfigurację przy starcie, rejestracja trenera w panelu później. | bez zmian |
+| sfv-21 | Konta trenerów w wersji 1 przez konfigurację przy starcie, rejestracja trenera w panelu później. | **zastąpiona** przez SFV-62 |
 | sfv-23 | Odzyskiwanie hasła kodem wysłanym na e-mail. | nowe: US-01-09 |
+| SFV-62 | (20.12.2026) Admin nadaje i odbiera uprawnienia trenera z panelu, konfiguracja nie tworzy już trenerów. Odebranie zablokowane, dopóki trener ma zaplanowane zajęcia. Historia zajęć zostaje z trenerem. Konto ma jedną rolę naraz. | nowe: US-02-08 w SFV-5; usunięta zmienna `TRAINERS` |
 
-Decyzje dotyczące grafiku i rezerwacji (sfv-1 do sfv-5, sfv-11 do sfv-20) są w [API SFV-5](../SFV-5-grafik-i-rezerwacje/API.md#decyzje-po).
+Decyzje dotyczące grafiku i rezerwacji (sfv-1 do sfv-5, sfv-11 do sfv-20) oraz szczegóły SFV-62 są w [API SFV-5](../SFV-5-grafik-i-rezerwacje/API.md#decyzje-po).
 
 ### Karnet z wyprzedzeniem (sfv-7, sfv-10)
 
@@ -204,7 +205,7 @@ Rezerwacje korzystają z `PassService` (`src/passes/service.py`) w tej samej ses
 
 Zmienne w `.env`:
 
-- `ADMIN_EMAIL`, `ADMIN_PASSWORD`: konto admina (recepcji) tworzone przy starcie.
+- `ADMIN_EMAIL`, `ADMIN_PASSWORD`: konto admina (recepcji) tworzone przy starcie. Trenerów admin dodaje potem w panelu (SFV-62); zmienna `TRAINERS` została usunięta, a jeśli zostanie w `.env`, backend ją pomija.
 - `TIMEZONE`: strefa czasu dla „dzisiaj” przy ważności karnetu (domyślnie `Europe/Warsaw`).
 - `EXTRA_ENTRY_PRICE`: cena jednego dokupionego wejścia w zł, np. `25.00` (US-01-08). Bez niej cena się nie pokazuje.
 - `RESEND_API_KEY`, `MAIL_FROM`: wysyłka e-maili przez [Resend](https://resend.com) (kody do zmiany hasła i powiadomienia o odwołanych zajęciach). `MAIL_FROM` musi być w domenie zweryfikowanej w Resend. Bez `RESEND_API_KEY` e-maile trafiają tylko do logu backendu, co wystarcza do pracy lokalnej (kod widać w konsoli).

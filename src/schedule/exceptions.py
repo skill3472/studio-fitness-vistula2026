@@ -194,3 +194,40 @@ class AlreadyCancelled(ScheduleConflict):
     """US-02-06 #5."""
 
     default_message = "Zajęcia są już odwołane"
+
+
+# --- Trainer role (SFV-62) ------------------------------------------------------
+
+
+class UserNotFound(ScheduleException):
+    status_code = status.HTTP_404_NOT_FOUND
+    default_message = "Nie znaleziono użytkownika"
+
+
+class TrainerRoleRefused(ScheduleException):
+    status_code = status.HTTP_409_CONFLICT
+
+
+class AlreadyTrainer(TrainerRoleRefused):
+    default_message = "Użytkownik jest już trenerem"
+
+
+class NotAClient(TrainerRoleRefused):
+    """A user has one role at a time (SFV-62, sfv-4): an admin is not made a trainer."""
+
+    default_message = "Uprawnienia trenera można nadać tylko klientowi"
+
+
+class ClientHasUpcomingClasses(TrainerRoleRefused):
+    """
+    A trainer cannot book (sfv-4), so a client with upcoming reservations or
+    personal trainings keeps the client role until they are over or cancelled.
+    """
+
+    default_message = "Klient ma zaplanowane zajęcia"
+
+
+class TrainerHasUpcomingClasses(TrainerRoleRefused):
+    """SFV-62 #2: the role stays while the trainer has classes to run."""
+
+    default_message = "Trener ma zaplanowane zajęcia"

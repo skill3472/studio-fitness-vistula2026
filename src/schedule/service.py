@@ -14,16 +14,19 @@ from passes.service import PassService
 from schedule.exceptions import (
     AlreadyBooked,
     AlreadyCancelled,
+    AlreadyTrainer,
     BookingClosed,
     CapacityBelowBooked,
     ClassAlreadyStarted,
     ClassTypeNotFound,
     ClientChangeWithBookings,
+    ClientHasUpcomingClasses,
     ClientNotFound,
     DeleteWithReservations,
     EndBeforeStart,
     Forbidden,
     NoFreeSpots,
+    NotAClient,
     OverlappingBooking,
     PersonalSessionCapacity,
     ReservationNotActive,
@@ -37,7 +40,9 @@ from schedule.exceptions import (
     TimeChangeWithBookings,
     TooLateToCancel,
     TrainerBusy,
+    TrainerHasUpcomingClasses,
     TrainerNotFound,
+    UserNotFound,
 )
 from schedule.models import (
     ClassTypeRead,
@@ -246,6 +251,106 @@ class ScheduleService:
                 .order_by(User.last_name, User.first_name, User.id)
             ).scalars()
         )
+
+    # --- Trainer role (US-02-08, PO decision SFV-62) ---------------------------
+
+    def grant_trainer(self, user_id: int) -> User:
+        """
+        Makes a client a trainer.
+
+        Args:
+            user_id (int): The client's account
+
+        Returns:
+            User: The account, now with the trainer role
+
+        Raises:
+            UserNotFound: The account does not exist
+            AlreadyTrainer: The user is a trainer already
+            NotAClient: The user is an admin (one role at a time)
+            ClientHasUpcomingClasses: The client has an active reservation or a
+                personal training that has not ended
+
+        Notes:
+            - The client's passes stay; they work again if the role is taken back.
+            - The checks are repeated in the UPDATE, so a booking made at the same
+              time cannot slip through.
+        """
+        current = now()
+        booked = (
+            select(Reservation.id)
+            .join(ClassSession, Reservation.class_session_id == ClassSession.id)
+            .where(
+                Reservation.user_id == user_id,
+                Reservation.status == ReservationStatus.ACTIVE,
+                ClassSession.ends_at > current,
+            )
+        )
+        personal = select(ClassSession.id).where(
+            ClassSession.client_id == user_id,
+            ClassSession.cancelled_at.is_(None),
+            ClassSession.ends_at > current,
+        )
+        result = self.db.execute(
+            update(User)
+            .where(
+                User.id == user_id,
+                User.role == Role.CLIENT,
+                ~booked.exists(),
+                ~personal.exists(),
+            )
+            .values(role=Role.TRAINER)
+            .execution_options(synchronize_session=False)
+        )
+        if _rowcount(result) != 1:
+            self.db.rollback()
+            user = self.db.get(User, user_id)
+            if user is None:
+                raise UserNotFound()
+            if user.role == Role.TRAINER:
+                raise AlreadyTrainer()
+            if user.role != Role.CLIENT:
+                raise NotAClient()
+            raise ClientHasUpcomingClasses()
+        self.db.commit()
+        # The commit expired the session's objects, so this reads the new role.
+        user = self.db.get(User, user_id)
+        assert user is not None
+        return user
+
+    def revoke_trainer(self, user_id: int) -> None:
+        """
+        Takes the trainer role back; the account becomes a client again.
+
+        Args:
+            user_id (int): The trainer's account
+
+        Raises:
+            TrainerNotFound: The account does not exist or is not a trainer
+            TrainerHasUpcomingClasses: The trainer has a class that is not
+                cancelled and has not ended (SFV-62 #2)
+
+        Notes:
+            - Past and cancelled classes keep the trainer (SFV-62 #3).
+        """
+        upcoming = select(ClassSession.id).where(
+            ClassSession.trainer_id == user_id,
+            ClassSession.cancelled_at.is_(None),
+            ClassSession.ends_at > now(),
+        )
+        result = self.db.execute(
+            update(User)
+            .where(User.id == user_id, User.role == Role.TRAINER, ~upcoming.exists())
+            .values(role=Role.CLIENT)
+            .execution_options(synchronize_session=False)
+        )
+        if _rowcount(result) != 1:
+            self.db.rollback()
+            user = self.db.get(User, user_id)
+            if user is None or user.role != Role.TRAINER:
+                raise TrainerNotFound()
+            raise TrainerHasUpcomingClasses()
+        self.db.commit()
 
     # --- Schedule (US-02-01) ---------------------------------------------------
 

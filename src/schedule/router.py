@@ -29,6 +29,7 @@ from schedule.models import (
     SessionCreate,
     SessionRead,
     SessionUpdate,
+    TrainerGrant,
     TrainerRead,
 )
 from schedule.service import ScheduleService, reservation_read, session_read
@@ -63,6 +64,33 @@ def list_class_types(db=Depends(get_db)) -> list[ClassTypeRead]:
 def list_trainers(db=Depends(get_db)) -> list[TrainerRead]:
     """Trainers, for the filter and the admin's form. Public."""
     return [TrainerRead.model_validate(t) for t in ScheduleService(db).list_trainers()]
+
+
+@router.post("/trainers", status_code=status.HTTP_201_CREATED)
+def grant_trainer(
+    data: TrainerGrant, db=Depends(get_db), admin: User = Depends(get_admin)
+) -> TrainerRead:
+    """
+    Gives a client the trainer role (US-02-08). Admin only. The account stops
+    being a client: it cannot book until the role is taken back (sfv-4).
+    """
+    with domain_errors():
+        return TrainerRead.model_validate(
+            ScheduleService(db).grant_trainer(data.user_id)
+        )
+
+
+@router.delete("/trainers/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def revoke_trainer(
+    user_id: int, db=Depends(get_db), admin: User = Depends(get_admin)
+) -> Response:
+    """
+    Takes the trainer role back; the account becomes a client (US-02-08). Refused
+    while the trainer has classes that are not over. Admin only.
+    """
+    with domain_errors():
+        ScheduleService(db).revoke_trainer(user_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/rooms")

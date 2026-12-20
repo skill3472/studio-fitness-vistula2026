@@ -23,7 +23,7 @@ Celem projektu jest zbudowanie systemu do obsługi studia fitness i treningów p
 cp .env.example .env          # jeśli nie masz jeszcze pliku .env
 docker compose up --build -d
 ```
-Przed pierwszym startem zmień w `.env` wartości `JWT_SECRET_KEY` i `ADMIN_PASSWORD`. Klucz możesz wygenerować poleceniem `openssl rand -hex 32`. Odkomentuj też i uzupełnij `TRAINERS`, bo bez trenera nie da się dodać zajęć. Konta są tworzone przy starcie, a późniejsza zmiana haseł w `.env` nie zmienia haseł istniejących kont.
+Przed pierwszym startem zmień w `.env` wartości `JWT_SECRET_KEY` i `ADMIN_PASSWORD`. Klucz możesz wygenerować poleceniem `openssl rand -hex 32`. Konto admina jest tworzone przy starcie, a późniejsza zmiana hasła w `.env` nie zmienia hasła istniejącego konta. Bez trenera nie da się dodać zajęć: trener zakłada zwykłe konto (rejestracja), a admin nadaje mu uprawnienia trenera w panelu.
 
 Aplikacja działa pod adresem http://localhost:8000.
 ```sh

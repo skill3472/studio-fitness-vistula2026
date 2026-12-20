@@ -28,7 +28,7 @@
 | Z4 | Karnet ma datę początku i końca ważności. Musi obejmować **dzień wybranych zajęć**. |
 | Z5 | Udany zapis **od razu zużywa 1 wejście** z karnetu ilościowego; czasowy nie ma licznika. Jak w Z2 SFV-5. |
 | Z6 | Dozwolone anulowanie rezerwacji lub odwołanie zajęć zwraca zużyte wejście zgodnie z SFV-5. |
-| Z7 | Logowanie i role są wspólne dla całego systemu; rodzaje karnetów są wprowadzone na starcie (bez panelu do edycji oferty, sfv-9). Konta trenerów też tworzy konfiguracja przy starcie (sfv-21). |
+| Z7 | Logowanie i role są wspólne dla całego systemu; rodzaje karnetów są wprowadzone na starcie (bez panelu do edycji oferty, sfv-9). Uprawnienia trenera nadaje admin w panelu (SFV-62, zastępuje sfv-21). |
 | Z8 | Gdy w karnecie ilościowym skończą się wejścia, klient może dokupić wejścia w recepcji za ustaloną kwotę (sfv-7). |
 | Z9 | Jedyne e-maile w wersji 1 to kod do zmiany hasła (sfv-23) i powiadomienie o odwołanych zajęciach z SFV-5 (sfv-16). |
 
@@ -72,4 +72,4 @@
 
 ## Wersja 2
 
-Decyzje PO (sfv-9, sfv-10, sfv-21): panel do zarządzania rodzajami karnetów, rodzajami zajęć i trenerami (także rejestracja trenera w panelu) oraz dokupienie pojedynczej lekcji bez karnetu.
+Decyzje PO (sfv-9, sfv-10): panel do zarządzania rodzajami karnetów i rodzajami zajęć oraz dokupienie pojedynczej lekcji bez karnetu. Uprawnienia trenera admin nadaje w panelu już teraz (SFV-62).
