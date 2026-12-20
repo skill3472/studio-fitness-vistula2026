@@ -12,6 +12,7 @@ import OfferPage from "./pages/OfferPage";
 import ProfilePage from "./pages/ProfilePage";
 import RegisterPage from "./pages/RegisterPage";
 import ReservationsPage from "./pages/ReservationsPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
 import SchedulePage from "./pages/SchedulePage";
 import TrainerSessionsPage from "./pages/TrainerSessionsPage";
 
@@ -27,6 +28,7 @@ export default function App() {
             <Route element={<GuestOnly />}>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
             </Route>
             <Route element={<RequireAuth />}>
               <Route path="/profile" element={<ProfilePage />} />

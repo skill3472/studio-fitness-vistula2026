@@ -13,6 +13,10 @@ const FIELD_LABELS = {
   start_time: "godzina rozpoczęcia",
   end_time: "godzina zakończenia",
   capacity: "limit miejsc",
+  client_id: "klient",
+  entries: "liczba wejść",
+  email: "e-mail",
+  code: "kod",
 };
 
 const TYPE_MESSAGES = {
@@ -23,7 +27,8 @@ const TYPE_MESSAGES = {
   date_parsing: "Niepoprawna data.",
   int_parsing: "Niepoprawna wartość.",
   time_parsing: "Niepoprawna godzina.",
-  greater_than_equal: "Limit musi wynosić co najmniej 1.",
+  greater_than_equal: "Wartość musi wynosić co najmniej 1.",
+  less_than_equal: "Wartość jest za duża.",
 };
 
 export class ApiError extends Error {

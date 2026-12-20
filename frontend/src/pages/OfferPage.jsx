@@ -1,9 +1,9 @@
 import { Link } from "react-router";
-import { getPassTypes } from "../api/passes";
+import { getExtraEntryPrice, getPassTypes } from "../api/passes";
 import { useAuth } from "../auth/AuthContext";
 import AsyncState from "../components/AsyncState";
 import { useAsync } from "../hooks";
-import { KIND_LABELS, typeOfferDetail, typeOfferValue } from "../lib/passes";
+import { KIND_LABELS, formatPrice, typeOfferDetail, typeOfferValue } from "../lib/passes";
 
 const GROUPS = [
   { kind: "quantity", title: "Karnety ilościowe", text: "Stała liczba wejść do wykorzystania w okresie ważności. Idealne, gdy trenujesz w swoim rytmie." },
@@ -38,6 +38,7 @@ function SkeletonCard() {
 export default function OfferPage() {
   const { loggedIn, isAdmin, isClient } = useAuth();
   const types = useAsync(getPassTypes, []);
+  const price = useAsync(getExtraEntryPrice, []);
   const list = types.data ?? [];
 
   return (
@@ -88,6 +89,7 @@ export default function OfferPage() {
       {types.data && list.length > 0 && (
         <p className="offer-note">
           Nie prowadzimy sprzedaży online. Karnet kupisz i aktywujesz w recepcji studia.{" "}
+          {price.data?.price && <>Gdy skończą się wejścia na karnecie ilościowym, dokupisz je w recepcji po {formatPrice(price.data.price)} za wejście. </>}
           {isAdmin ? (
             <>
               Karnety klientom przypiszesz w <Link to="/admin/clients">panelu recepcji</Link>.

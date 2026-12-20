@@ -9,7 +9,10 @@ export default function SessionRow({ session, highlighted = false, actions, chil
           <span>{formatTime(session.end)}</span>
         </div>
         <div className="session-info">
-          <h3>{session.name}</h3>
+          <h3>
+            {session.name}
+            {session.client && <span className="session-client">Tylko dla: {session.client}</span>}
+          </h3>
           <p>
             {session.trainer} · {session.room}
           </p>

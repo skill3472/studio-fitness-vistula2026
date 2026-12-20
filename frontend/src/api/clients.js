@@ -15,3 +15,10 @@ export const assignPass = (token, id, { passTypeId, startDate, endDate }) =>
     token,
     json: { pass_type_id: Number(passTypeId), start_date: startDate, ...(endDate ? { end_date: endDate } : {}) },
   });
+
+export const topUpPass = (token, clientId, passId, entries) =>
+  request(`/clients/${encodeURIComponent(clientId)}/passes/${encodeURIComponent(passId)}/top-ups`, {
+    method: "POST",
+    token,
+    json: { entries: Number(entries) },
+  });

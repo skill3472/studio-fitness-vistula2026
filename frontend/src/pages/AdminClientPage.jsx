@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { assignPass, getClient, listClientPasses } from "../api/clients";
-import { getPassTypes } from "../api/passes";
+import { assignPass, getClient, listClientPasses, topUpPass } from "../api/clients";
+import { getExtraEntryPrice, getPassTypes } from "../api/passes";
 import { useAuth } from "../auth/AuthContext";
 import { useFormSubmit } from "../auth/useFormSubmit";
 import Alert from "../components/Alert";
@@ -11,15 +11,51 @@ import FlashMessage from "../components/FlashMessage";
 import PassCard from "../components/PassCard";
 import UserDetails from "../components/UserDetails";
 import { useAsync } from "../hooks";
-import { formatIsoDay, toIsoDate } from "../lib/date";
-import { KIND_LABELS, defaultEndDate, typeHighlight } from "../lib/passes";
+import { formatIsoDay, parseLocalDate, toIsoDate } from "../lib/date";
+import { KIND_LABELS, defaultEndDate, entriesLabel, formatPrice, typeHighlight } from "../lib/passes";
 
-const BLOCKING = new Set(["active", "upcoming"]);
+const USABLE = new Set(["active", "upcoming"]);
 
-function AssignPassForm({ clientId, types, onAssigned }) {
+const dayAfter = isoDate => {
+  const day = parseLocalDate(isoDate);
+  return toIsoDate(new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1));
+};
+
+function TopUpForm({ clientId, clientPass, price, onDone }) {
+  const { withAuth, showFlash } = useAuth();
+  const [entries, setEntries] = useState("1");
+  const count = /^\d+$/.test(entries) ? Number(entries) : 0;
+
+  const form = useFormSubmit(async () => {
+    if (count < 1) return { entries: "Podaj co najmniej 1 wejście." };
+    const result = await withAuth(topUpPass, clientId, clientPass.id, count);
+    const cost = result.total_price ? ` Do zapłaty: ${formatPrice(result.total_price)}.` : "";
+    showFlash(`Dodano ${entriesLabel(result.entries)} do karnetu „${clientPass.pass_type.name}”.${cost}`);
+    setEntries("1");
+    onDone();
+  });
+
+  return (
+    <form onSubmit={form.onSubmit} noValidate className="top-up">
+      <h3 className="section-title">Dokup wejścia</h3>
+      <p className="form-hint">
+        Karnet „{clientPass.pass_type.name}” (ważny do {formatIsoDay(clientPass.end_date)}) jest wykorzystany. Możesz dodać do niego wejścia
+        {price ? ` po ${formatPrice(price)} za wejście` : ""} albo przypisać nowy karnet poniżej.
+      </p>
+      <Field name="entries" label="Liczba wejść" type="number" min="1" max="100" step="1" inputMode="numeric" value={entries} onChange={event => setEntries(event.target.value)} error={form.errors.entries} />
+      {price && count > 0 && <p className="form-hint">Do zapłaty w recepcji: {formatPrice(Number(price) * count)}.</p>}
+      {form.formError && <Alert>{form.formError}</Alert>}
+      <button className="btn primary" type="submit" disabled={form.submitting}>
+        {form.submitting ? "Dodawanie…" : "Dodaj wejścia"}
+      </button>
+    </form>
+  );
+}
+
+function AssignPassForm({ clientId, types, firstFreeDay, onAssigned }) {
   const { withAuth, showFlash } = useAuth();
   const [typeId, setTypeId] = useState("");
-  const [startDate, setStartDate] = useState(() => toIsoDate(new Date()));
+  const [startDate, setStartDate] = useState(() => firstFreeDay ?? toIsoDate(new Date()));
   const selectedType = types.find(type => String(type.id) === typeId);
   const fallbackEnd = defaultEndDate(startDate, selectedType);
 
@@ -34,7 +70,7 @@ function AssignPassForm({ clientId, types, onAssigned }) {
       showFlash(`Przypisano karnet „${created.pass_type.name}” do ${formatIsoDay(created.end_date)}.`);
       element.reset();
       setTypeId("");
-      setStartDate(toIsoDate(new Date()));
+      setStartDate(dayAfter(created.end_date));
       onAssigned();
     },
   );
@@ -76,8 +112,12 @@ export default function AdminClientPage() {
   const client = useAsync(() => withAuth(getClient, id), [id, token]);
   const passes = useAsync(() => withAuth(listClientPasses, id), [id, token]);
   const types = useAsync(getPassTypes, []);
+  const price = useAsync(getExtraEntryPrice, []);
   const history = passes.data ?? [];
-  const blocking = history.find(item => BLOCKING.has(item.status));
+  const usable = history.filter(item => USABLE.has(item.status));
+  const lastEnd = usable.map(item => item.end_date).sort().at(-1);
+  const firstFreeDay = lastEnd ? dayAfter(lastEnd) : null;
+  const exhausted = history.find(item => item.status === "exhausted" && !usable.some(other => other.start_date <= item.end_date && other.end_date >= item.start_date));
 
   return (
     <section className="admin">
@@ -121,13 +161,14 @@ export default function AdminClientPage() {
           <section className="card assign-card">
             <h2 className="section-title">Przypisz karnet</h2>
             <FlashMessage />
-            {blocking && (
+            {lastEnd && (
               <Alert type="info">
-                Klient ma już karnet „{blocking.pass_type.name}” ważny do {formatIsoDay(blocking.end_date)}. Nowy przypiszesz po jego wygaśnięciu albo wykorzystaniu.
+                Klient ma karnet ważny do {formatIsoDay(lastEnd)}. Jeden okres to jeden karnet, więc nowy możesz przypisać z wyprzedzeniem, od {formatIsoDay(firstFreeDay)}.
               </Alert>
             )}
+            {exhausted && <TopUpForm clientId={id} clientPass={exhausted} price={price.data?.price} onDone={passes.reload} />}
             <AsyncState loading={types.loading && !types.data} error={types.error} onRetry={types.reload} loadingText="Wczytywanie rodzajów karnetów…" />
-            {types.data && <AssignPassForm clientId={id} types={types.data} onAssigned={passes.reload} />}
+            {types.data && passes.data && <AssignPassForm key={firstFreeDay ?? "today"} clientId={id} types={types.data} firstFreeDay={firstFreeDay} onAssigned={passes.reload} />}
           </section>
         </div>
       )}

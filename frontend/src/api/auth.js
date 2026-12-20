@@ -14,3 +14,12 @@ export const login = (email, password) =>
   });
 
 export const getMe = token => request("/auth/me", { token });
+
+export const requestPasswordReset = email =>
+  request("/auth/password-reset", { method: "POST", json: { email } });
+
+export const verifyResetCode = (email, code) =>
+  request("/auth/password-reset/verify", { method: "POST", json: { email, code } });
+
+export const confirmPasswordReset = (email, code, password) =>
+  request("/auth/password-reset/confirm", { method: "POST", json: { email, code, password } });

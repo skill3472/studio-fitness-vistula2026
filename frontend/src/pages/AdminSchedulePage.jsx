@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
+import { listClients } from "../api/clients";
 import { cancelSession, deleteSession, getClassTypes, getRooms, getSessions, getTrainers } from "../api/schedule";
 import { useAuth } from "../auth/AuthContext";
 import AdminTabs from "../components/AdminTabs";
@@ -21,14 +22,15 @@ export default function AdminSchedulePage() {
   const classTypes = useAsync(getClassTypes, []);
   const trainers = useAsync(getTrainers, []);
   const rooms = useAsync(getRooms, []);
+  const clients = useAsync(() => withAuth(listClients), [token]);
   const [editor, setEditor] = useState(null);
   const [open, setOpen] = useState(() => new Set(focusId ? [focusId] : []));
   const [message, setMessage] = useState(null);
 
   const sessions = useMemo(() => (sessionsState.data ?? []).map(mapSession), [sessionsState.data]);
   const groups = groupByDay(sessions);
-  const dictionaries = { classTypes: classTypes.data, trainers: trainers.data, rooms: rooms.data };
-  const dictionariesReady = classTypes.data && trainers.data && rooms.data;
+  const dictionaries = { classTypes: classTypes.data, trainers: trainers.data, rooms: rooms.data, clients: clients.data };
+  const dictionariesReady = classTypes.data && trainers.data && rooms.data && clients.data;
 
   useEffect(() => {
     if (!focusId || !sessionsState.data) return;
@@ -129,11 +131,11 @@ export default function AdminSchedulePage() {
                       {editable && (
                         <ConfirmButton
                           label="Odwołaj"
-                          question={session.booked ? `Odwołać? ${session.booked} os. odzyska wejście.` : "Odwołać zajęcia?"}
+                          question={session.booked ? `Odwołać? ${session.booked} os. odzyska wejście i dostanie e-mail.` : "Odwołać zajęcia?"}
                           confirmLabel="Tak, odwołaj"
                           busyLabel="Odwoływanie…"
                           danger
-                          onConfirm={() => run(() => withAuth(cancelSession, session.id), `Odwołano zajęcia: ${session.name}. Zapisani odzyskali wejścia.`)}
+                          onConfirm={() => run(() => withAuth(cancelSession, session.id), session.booked ? `Odwołano zajęcia: ${session.name}. Zapisani odzyskali wejścia i dostaną e-mail.` : `Odwołano zajęcia: ${session.name}.`)}
                         />
                       )}
                       {upcoming && (
